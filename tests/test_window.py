@@ -4,6 +4,8 @@ import time
 import unittest
 from unittest import mock
 
+from PyQt6.QtWidgets import QSystemTrayIcon
+
 from tests import APP
 from tests.fake_hub import SERIAL, obs_st, rapid_wind
 from tempest import minimized, tray
@@ -228,11 +230,55 @@ class WindowTests(unittest.TestCase):
         self.assertIn("Outside: 48.6 °F", lines)
         self.assertIn("Wind: 11 mph from NE", lines)
         self.assertIn("Rain today: 0.10 in", w.tray.icon.toolTip())
-        w.tray.show_window.emit()
+        w.tray.toggle_window.emit()
         settle()
         self.assertTrue(w.isVisible())
-        self.assertFalse(w.tray.icon.isVisible())
+        self.assertTrue(w.tray.icon.isVisible())             # it stays
         self.assertEqual(w.size(), size)
+
+    def test_tray_icon_click_shows_and_hides(self):
+        w = self.window()
+        click = QSystemTrayIcon.ActivationReason.Trigger
+        with mock.patch.object(tray, "available", return_value=True), \
+                mock.patch.object(tray.sys, "platform", "linux"):
+            w.show_tray_icon()
+            self.assertTrue(w.tray.icon.isVisible() and w.isVisible())
+            for visible, label in ((False, "Show &window"), (True, "Hide &window"), (False, "Show &window")):
+                w.tray._clicked_at = float("-inf")
+                w.tray.icon.activated.emit(click)
+                settle()
+                self.assertEqual(w.isVisible(), visible)
+                self.assertEqual(w.tray._toggle.text(), label)
+                self.assertTrue(w.tray.icon.isVisible())
+            w.tray._clicked_at = float("-inf")
+            w.tray.icon.activated.emit(click)                # a double-click counts once
+            w.tray.icon.activated.emit(click)
+            w.tray.icon.activated.emit(QSystemTrayIcon.ActivationReason.DoubleClick)
+            self.assertTrue(w.isVisible())
+
+    def test_tray_icon_click_restores_from_the_taskbar_where_it_is_now(self):
+        w = self.window(minimize_to_tray=False)
+        with mock.patch.object(tray, "available", return_value=True):
+            w.minimize_to_tray()
+            w.toggle_window()
+            w.resize(420, 690)                               # since it was last in the tray
+            settle()
+            w.showMinimized()
+            settle()
+            self.assertEqual(w.tray._toggle.text(), "Show &window")
+            w.toggle_window()
+            settle()
+        self.assertTrue(w.isVisible() and not w.isMinimized())
+        self.assertEqual((w.width(), w.height()), (420, 690))
+
+    def test_tray_icon_click_with_setup_open(self):
+        w = self.window()
+        dlg = SetupDialog(w.settings, w)
+        self.addCleanup(dlg.close)
+        dlg.open()
+        with mock.patch.object(tray, "available", return_value=True):
+            w.toggle_window()
+        self.assertTrue(w.isVisible() and dlg.isVisible())
 
     def test_minimize_button(self):
         for on, has_tray in ((True, True), (False, True), (True, False)):

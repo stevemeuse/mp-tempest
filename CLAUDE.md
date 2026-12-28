@@ -21,7 +21,7 @@ and release. This file only adds what is specific to this repo.
 - `units.py`: metric values to text (no Qt); everything is stored in metric
 - `widgets.py`: `CompassRose`, `ElidedLabel`, `TemperatureHud`, `StackingBox` (label above the
   value when `MainWindow._fit_width` finds the window too narrow)
-- `tray.py`: the tray icon shown while the window is hidden; painted, so it needs no SVG plugin
+- `tray.py`: the tray icon, there while the app runs; a click shows or hides the window; painted, so it needs no SVG plugin
 - `minimized.py`: tells a real minimize from a workspace switch or Show Desktop on X11, where Qt
   reports all three alike (checked under Muffin in Xephyr)
 - `autostart.py`: Start at login; the file in `~/.config/autostart` is the state, there is no setting

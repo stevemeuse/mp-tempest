@@ -1,5 +1,6 @@
 """System / Light / Dark theme: reading the desktop's preference and switching."""
 
+import gc
 import unittest
 
 from tests import APP  # noqa: F401  (sets up Qt and a throwaway config folder first)
@@ -28,6 +29,7 @@ class DesktopScheme(unittest.TestCase):
 
 class ThemeSwitch(unittest.TestCase):
     def setUp(self):
+        gc.collect()        # Qt crashes if Python frees an earlier test's window during a style change
         self.theme = ThemeManager(APP)
         self.theme.set_mode("light")
         self.w = MainWindow(Settings(), self.theme)

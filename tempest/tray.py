@@ -1,11 +1,14 @@
-"""The system tray icon that stands in for the window while it's hidden: the temperature,
-with every reading in its menu (and its tooltip, on desktops that show one)."""
+"""The system tray icon: the temperature, with every reading in its menu (and its tooltip, on
+desktops that show one). Clicking it shows or hides the window."""
 
 from __future__ import annotations
 
+import sys
+import time
+
 from PyQt6.QtCore import QObject, QRectF, Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QColor, QFont, QFontMetricsF, QIcon, QPainter, QPixmap
-from PyQt6.QtWidgets import QMenu, QSystemTrayIcon
+from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from .style import BG_COLOR
 
@@ -39,15 +42,17 @@ def temperature_icon(text: str, color: QColor) -> QIcon:
 
 
 class Tray(QObject):
-    show_window = pyqtSignal()
+    toggle_window = pyqtSignal()
     quit = pyqtSignal()
 
     def __init__(self, name: str, parent: QObject | None = None):
         super().__init__(parent)
         self.name = name
+        self._clicked_at = float("-inf")
         self._shown: tuple | None = None         # what the icon was last drawn from
         self.menu = QMenu()
-        self.menu.addAction(f"&Show {name}", self.show_window)
+        self._toggle = self.menu.addAction("", self.toggle_window)
+        self.set_open(False)
         self.menu.addSeparator()
         self._end = self.menu.addSeparator()     # the readings go before this
         self.readings: list[QAction] = []
@@ -57,8 +62,18 @@ class Tray(QObject):
         self.icon.activated.connect(self._activated)
 
     def _activated(self, reason) -> None:
-        if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
-            self.show_window.emit()
+        """One click toggles. The second half of a double-click, which some desktops report as
+        another click, would undo the first. On macOS a click opens the menu instead."""
+        if reason != QSystemTrayIcon.ActivationReason.Trigger or sys.platform == "darwin":
+            return
+        now = time.monotonic()
+        if now - self._clicked_at > QApplication.doubleClickInterval() / 1000:
+            self._clicked_at = now
+            self.toggle_window.emit()
+
+    def set_open(self, is_open: bool) -> None:
+        """Whether the window is on the screen, so what a click would do."""
+        self._toggle.setText(f"{'Hide' if is_open else 'Show'} &window")
 
     def set(self, text: str, color: QColor, readings: list[str]) -> None:
         """The icon's text and colour, and the lines of the menu and tooltip."""
