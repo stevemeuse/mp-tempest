@@ -27,7 +27,8 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(wind, [Wind(SERIAL, 1798480085, 17.67, 42)])
         self.assertEqual((hub, device), ([], []))
         self.assertEqual(obs, [Observation(SERIAL, 1798480101, wind_avg=16.02, gust=23.61, direction=42,
-                                           temperature=9.21, humidity=95.57, rain=0.247559, interval=1)])
+                                           pressure=1004.61, temperature=9.21, humidity=95.57,
+                                           rain=0.247559, interval=1)])
 
     def test_rain_rate_allows_for_the_report_interval(self):
         self.assertAlmostEqual(parse_packet(obs_st(rain=0.5))[0].rain_rate(), 30)

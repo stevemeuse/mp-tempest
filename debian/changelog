@@ -11,5 +11,9 @@ mp-tempest (0.0.1) unstable; urgency=medium
   * Main > Minimize to tray (Ctrl+M) leaves just the temperature in the system
     tray; Setup can start it that way.
   * Main > Setup > Start at login starts it with your desktop.
+  * The window's minimize button also hides it to the tray, off the taskbar;
+    Setup can turn that off.
+  * Barometric pressure in the Full layout; set the station's elevation in
+    Setup to adjust it to sea level.
 
  -- Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com>  Mon, 28 Dec 2026 13:00:00 -0500

@@ -6,7 +6,7 @@ from unittest import mock
 
 from tests import APP
 from tests.fake_hub import SERIAL, obs_st, rapid_wind
-from tempest import tray
+from tempest import minimized, tray
 from tempest.app import MainWindow
 from tempest.settings import Settings
 from tempest.setup_dialog import SetupDialog
@@ -93,6 +93,7 @@ class WindowTests(unittest.TestCase):
                 settle()
                 full = key == "full"
                 self.assertEqual(w.rate.isVisible(), full)
+                self.assertEqual(w.pressure.isVisible(), full)
                 self.assertEqual(w.statusBar().isVisible(), full)
                 for part in (w.temp, w.humidity, w.rain, w.speed, w.gust, w.compass):
                     self.assertTrue(part.isVisible())
@@ -177,6 +178,26 @@ class WindowTests(unittest.TestCase):
         s = d.result_settings()
         self.assertEqual((s.units, s.station, s.port), ("us", "", 50222))
 
+    def test_pressure_follows_the_elevation(self):
+        w = self.window()
+        w.station.handle(obs_st())                           # 1010 hPa
+        self.assertEqual(w.pressure.value, "29.83 in")
+        w.settings.elevation = 100.0
+        w.refresh()
+        self.assertEqual(w.pressure.value, "30.18 in")
+        self.assertIn("sea level", w.pressure.toolTip())
+
+    def test_elevation_in_feet_or_metres(self):
+        d = SetupDialog(Settings(elevation=100.0))
+        self.assertEqual((d.elevation.value(), d.elevation.suffix()), (328, " ft"))
+        self.assertEqual(d.result_settings().elevation, 100.0)          # untouched: not rounded
+        d.units.setCurrentIndex(d.units.findData("metric"))
+        self.assertEqual((d.elevation.value(), d.elevation.suffix()), (100, " m"))
+        d.elevation.setValue(250)
+        d.units.setCurrentIndex(d.units.findData("us"))
+        self.assertEqual(d.elevation.value(), 820)
+        self.assertEqual(d.result_settings().elevation, 250)
+
     def test_new_units_apply_without_reconnecting(self):
         w = self.window()
         w.station.handle(obs_st(temp=20, rain=1))
@@ -212,6 +233,31 @@ class WindowTests(unittest.TestCase):
         self.assertTrue(w.isVisible())
         self.assertFalse(w.tray.icon.isVisible())
         self.assertEqual(w.size(), size)
+
+    def test_minimize_button(self):
+        for on, has_tray in ((True, True), (False, True), (True, False)):
+            with self.subTest(setting=on, tray=has_tray), \
+                    mock.patch.object(tray, "available", return_value=has_tray):
+                w = self.window(minimize_to_tray=on)
+                size = w.size()
+                w.showMinimized()                            # as the title bar's button does
+                w._minimized()                               # what the timer does
+                settle()
+                self.assertEqual(w.in_tray, on and has_tray)
+                self.assertEqual(w.isVisible(), not w.in_tray)       # visible: on the taskbar
+                w.show_from_tray()
+                settle()
+                self.assertTrue(w.isVisible() and not w.isMinimized())
+                self.assertEqual(w.size(), size)
+
+    def test_switching_workspace_is_not_minimizing(self):
+        w = self.window()
+        with mock.patch.object(tray, "available", return_value=True), \
+                mock.patch.object(minimized, "by_user", return_value=False):
+            w.showMinimized()                                # all Qt says on another workspace
+            w._minimized()
+        self.assertFalse(w.in_tray)
+        self.assertTrue(w.isVisible())
 
     def test_no_tray_keeps_the_window_reachable(self):
         w = self.window()
