@@ -51,3 +51,5 @@ make install DESTDIR=%{buildroot} PREFIX=%{_prefix} PYTHON=%{__python3}
 - Listens to the station's hub directly on the local network: no account, no internet connection.
 - Rain and peak gust since midnight are kept when the program restarts.
 - US or metric units (Main > Setup), and a smaller Compact layout (View > Compact).
+- Main > Minimize to tray (Ctrl+M) leaves just the temperature in the system tray; Setup can start it that way.
+- Main > Setup > Start at login starts it with your desktop.

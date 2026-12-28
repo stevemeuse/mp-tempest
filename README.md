@@ -19,6 +19,8 @@ account and no internet connection.
 - Rain since midnight and the rain rate; the highest gust since midnight. Both are kept over a
   restart, but count only while MP Tempest is running (see [below](#the-tempest-protocol))
 - US (°F, mph, inches) or metric (°C, km/h, mm) units
+- Minimizes to a tray icon that shows the temperature, and can start that way, at login if
+  you like
 - Full and Compact layouts, each remembering its size; Always on top
 - Shares the port, so other Tempest programs on the same computer keep working
 
@@ -67,6 +69,7 @@ every menu. Keys:
 |---|---|
 | Ctrl+, | Setup |
 | Ctrl+Shift+R | Reconnect |
+| Ctrl+M | Minimize to tray |
 | Ctrl+Shift+1 / 2 | Full / Compact layout |
 | F1 | User guide |
 | Ctrl+Q | Quit |

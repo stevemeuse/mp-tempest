@@ -17,6 +17,7 @@ class Settings(SettingsBase):
     units: str = "us"                    # "us" (°F, mph, in) | "metric" (°C, km/h, mm)
     layout: str = "full"                 # window layout: "full" | "compact"
     always_on_top: bool = False
+    start_in_tray: bool = False          # start as a tray icon, without the window
     theme: str = "system"                # menus, dialogs, title bar: "system" | "light" | "dark"
     check_updates: bool = True           # look for a newer release on GitHub once a day
     # --- session state
