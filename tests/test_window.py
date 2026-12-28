@@ -193,7 +193,9 @@ class WindowTests(unittest.TestCase):
 
     def test_minimize_to_tray_and_back(self):
         w = self.window()
-        w.resize(400, 800)
+        w.resize(400, 700)               # with a title bar, still inside the 800 px test screen
+        settle()
+        size = w.size()
         with mock.patch.object(tray, "available", return_value=True):
             w.minimize_to_tray()
         self.assertFalse(w.isVisible())
@@ -209,7 +211,7 @@ class WindowTests(unittest.TestCase):
         settle()
         self.assertTrue(w.isVisible())
         self.assertFalse(w.tray.icon.isVisible())
-        self.assertEqual((w.width(), w.height()), (400, 800))
+        self.assertEqual(w.size(), size)
 
     def test_no_tray_keeps_the_window_reachable(self):
         w = self.window()
