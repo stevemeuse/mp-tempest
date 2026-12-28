@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=MP Tempest
+GenericName=Weather Station Display
+Comment=Live weather from a Tempest station on your network
+Exec=mp-tempest
+Icon=mp-tempest
+Terminal=false
+Categories=Utility;HamRadio;
+Keywords=weather;tempest;weatherflow;station;wind;rain;temperature;humidity;
+StartupWMClass=mp-tempest

@@ -1,0 +1,178 @@
+# Builds and checks the .deb and .rpm on every push to main and every pull request, and
+# trial Windows and Apple Silicon macOS bundles (bundles.yml), each with the tests run first.
+# Pushing a tag such as v0.1.0 also publishes a GitHub Release: the .deb and .rpm are
+# required, the Windows .zip and macOS .dmg are attached when they built; backfill.yml
+# adds a missing one later.
+name: Build packages
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    name: Check version numbers agree, lint
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: check
+        run: |
+          app=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' tempest/__init__.py)
+          spec=$(sed -n 's/^Version: *//p' mp-tempest.spec)
+          deb=$(head -1 debian/changelog | sed -n 's/^[^(]*(\([^)-]*\).*/\1/p')
+          meta=$(grep -m1 -o '<release version="[^"]*"' data/mp-tempest.metainfo.xml | cut -d'"' -f2)
+          man=$(head -1 data/mp-tempest.1 | grep -o 'mp-tempest [0-9.]*' | cut -d' ' -f2)
+          echo "app=$app spec=$spec debian=$deb metainfo=$meta man=$man"
+          for v in "$spec" "$deb" "$meta" "$man"; do
+            [ "$v" = "$app" ] || { echo "::error::Version numbers disagree"; exit 1; }
+          done
+          if [ "${GITHUB_REF_TYPE}" = tag ] && [ "${GITHUB_REF_NAME}" != "v$app" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match version $app"; exit 1
+          fi
+          echo "version=$app" >> "$GITHUB_OUTPUT"
+      - name: Lint (ruff, with the shared ruff.toml)
+        run: pipx run ruff==0.17.7 check .
+
+  deb:
+    name: Debian/Ubuntu package
+    needs: versions
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential debhelper dh-python python3-all python3-pyqt6 \
+            lintian appstream desktop-file-utils
+      - name: Validate desktop file and AppStream metadata
+        run: |
+          desktop-file-validate data/mp-tempest.desktop
+          appstreamcli validate --no-net --pedantic data/mp-tempest.metainfo.xml || true
+      - name: Build (runs the test suite too)
+        run: dpkg-buildpackage -us -uc -b
+      - name: Lintian
+        run: lintian --fail-on error ../*.deb
+      - name: Install the package and run it
+        run: |
+          sudo apt-get install -y ../mp-tempest_*_all.deb
+          mp-tempest --version
+          QT_QPA_PLATFORM=offscreen python3 -I -c \
+            "import sys; sys.path.insert(0, '/usr/share/mp-tempest'); import tempest.app; print('app imports OK')"
+      - name: Collect
+        run: mkdir out && mv ../*.deb out/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deb
+          path: out/*.deb
+
+  rpm:
+    name: Fedora package
+    needs: versions
+    runs-on: ubuntu-24.04
+    # Fedora's own registry: Docker Hub refuses shared runners at its pull limit
+    container: quay.io/fedora/fedora:latest
+    steps:
+      - name: Install build tools
+        run: dnf install -y rpm-build rpmlint make python3 tar gzip findutils
+      - uses: actions/checkout@v7
+      - name: Build
+        run: make rpm
+      - name: Collect
+        run: mkdir out && cp dist/*.rpm out/
+      - name: rpmlint
+        run: rpmlint out/*.rpm || true
+      - name: Install the package and run it
+        run: |
+          dnf install -y out/*.rpm
+          mp-tempest --version
+          QT_QPA_PLATFORM=offscreen python3 -I -c \
+            "import sys; sys.path.insert(0, '/usr/share/mp-tempest'); import tempest.app; print('app imports OK')"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rpm
+          path: out/*.rpm
+
+  pi:
+    name: Raspberry Pi (arm64, Debian ${{ matrix.debian }})
+    # The .deb is Architecture: all, so the Pi uses the same file: this installs the one
+    # built above on arm64, on the Debian releases Raspberry Pi OS is based on.
+    needs: deb
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        debian: [12, 13]
+    # Amazon's mirror of the official image: Docker Hub refuses shared runners at its pull limit
+    container: public.ecr.aws/docker/library/debian:${{ matrix.debian }}
+    env:
+      LANG: C.UTF-8
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: deb
+          path: out
+      - name: Check this is arm64
+        run: test "$(dpkg --print-architecture)" = arm64
+      - name: Install the package and run it
+        run: |
+          apt-get update
+          apt-get install -y ./out/mp-tempest_*_all.deb
+          mp-tempest --version
+          QT_QPA_PLATFORM=offscreen python3 -I -c \
+            "import sys; sys.path.insert(0, '/usr/share/mp-tempest'); import tempest.app; print('app imports OK')"
+      - name: Tests
+        run: |
+          apt-get install -y --no-install-recommends make
+          make test
+
+  bundles:
+    uses: ./.github/workflows/bundles.yml
+
+  release:
+    name: Publish GitHub Release
+    # Windows and macOS are optional: a failure there, or GitHub having no Mac free (a job
+    # nobody picks up is cancelled after 15 minutes), leaves that file out instead of
+    # stopping the release; backfill.yml tries again each night. The release still waits
+    # for them, so a slow build isn't left out; it needs only the version check, both
+    # Linux packages and the Raspberry Pi check. The zip and .dmg exist only if their tests and bundle checks passed.
+    if: >-
+      always() && github.ref_type == 'tag'
+      && needs.versions.result == 'success' && needs.deb.result == 'success'
+      && needs.rpm.result == 'success' && needs.pi.result == 'success'
+    needs: [versions, deb, rpm, pi, bundles]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=(out/*.deb out/*.rpm)
+          for f in "${files[@]}"; do [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }; done
+          win=false; mac=false
+          if compgen -G "out/*-windows.zip" > /dev/null; then win=true; files+=(out/*-windows.zip)
+          else echo "::warning::No Windows build in this release; backfill.yml will try again tonight"; fi
+          if compgen -G "out/*-macos-arm64.dmg" > /dev/null; then mac=true; files+=(out/*-macos-arm64.dmg)
+          else echo "::warning::No macOS build in this release; backfill.yml will try again tonight"; fi
+          bash .github/release-notes.sh mp-tempest.spec "$win" "$mac" > notes.md
+          cat notes.md
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+            --title "MP Tempest ${{ needs.versions.outputs.version }}" \
+            --notes-file notes.md

@@ -1,0 +1,85 @@
+# MP Tempest: User Guide
+
+MP Tempest shows the weather from a Tempest weather station in a narrow, upright window.
+It hears the station's hub directly on your network. There is nothing to log in to, and
+it works without an internet connection.
+
+## Getting started
+
+Start MP Tempest on a computer on the same network as the hub. Wind appears within a few
+seconds. Temperature, humidity and rain follow within a minute, because the station
+reports those once a minute.
+
+If the window stays at **Not connected**:
+
+- The hub and the computer must be on the same network. Broadcasts don't cross routers,
+  and a guest Wi-Fi network is usually separate too.
+- A firewall may be blocking UDP port 50222. On Ubuntu and Mint:
+  `sudo ufw allow 50222/udp`. On Fedora: `sudo firewall-cmd --permanent --add-port=50222/udp`,
+  then `sudo firewall-cmd --reload`.
+
+## What it shows
+
+| Reading | Meaning |
+|---|---|
+| Outside | Temperature, updated once a minute |
+| Humidity | Relative humidity, updated once a minute |
+| Rain today | Rain since midnight |
+| Rain rate | Rain per hour, from the last minute's rain |
+| Wind | Wind speed now, updated every 3 seconds |
+| Peak gust | The highest gust since midnight |
+| Compass rose | Where the wind is coming from now |
+
+The compass arrow sits at the direction the wind comes **from** and points the way it
+blows. With the arrow at the top, it's a north wind. The middle shows the same thing as a
+compass point and in degrees, or **Calm** when there's no wind.
+
+Grey values are the last ones heard before the station went quiet.
+
+### Rain today and Peak gust
+
+The hub sends only the rain since its last report, not a daily total, so MP Tempest adds it
+up. The total is kept when you quit and start again on the same day, but **rain that falls
+while MP Tempest isn't running is not counted**. The same goes for gusts. The Tempest app's
+daily figures can therefore be higher.
+
+## Menus
+
+### Main
+
+- **Setup…** (Ctrl+,): see below.
+- **Reconnect** (Ctrl+Shift+R): start listening again.
+- **Quit** (Ctrl+Q).
+
+### View
+
+- **Full** (Ctrl+Shift+1): everything.
+- **Compact** (Ctrl+Shift+2): a smaller window without the rain rate and status bar. The dot
+  beside the temperature is green while the station is being heard, and red when it isn't.
+- **Always on top**: keep the window above the others.
+- **Theme**: System, Light or Dark, for the menus, dialogs and title bar.
+
+Each layout remembers its own size. Make the window narrow and the labels move above their
+values, so it can be narrower still. Right-clicking the window offers the layouts, Always on
+top and Setup.
+
+### Help
+
+- **User guide** (F1): this guide.
+- **Check for updates…**: ask GitHub whether there is a newer version.
+- **About MP Tempest**: the version and licence.
+
+## Setup
+
+- **Station**: normally *The first one heard*. If there are two stations on your network,
+  choose yours by the serial number on the station. Every station heard since start-up is
+  listed.
+- **UDP port**: 50222, where every hub sends. There's normally no reason to change it.
+- **Units**: US (°F, mph, inches) or Metric (°C, km/h, mm).
+- **Theme**: the same as View ▸ Theme.
+- **Check GitHub for a newer version once a day**.
+
+## Two stations at once
+
+`mp-tempest --profile cabin` runs a second copy with its own settings. Choose the other
+station in its Setup. Its window title ends with `[cabin]`.

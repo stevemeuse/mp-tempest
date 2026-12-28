@@ -1,0 +1,24 @@
+Source: mp-tempest
+Section: utils
+Priority: optional
+Maintainer: Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               dh-sequence-python3,
+               python3:any,
+               python3-pyqt6 <!nocheck>,
+Standards-Version: 4.6.2
+Homepage: https://github.com/stevemeuse/mp-tempest
+Vcs-Browser: https://github.com/stevemeuse/mp-tempest
+Vcs-Git: https://github.com/stevemeuse/mp-tempest.git
+Rules-Requires-Root: no
+
+Package: mp-tempest
+Architecture: all
+Depends: ${misc:Depends},
+         ${python3:Depends},
+         python3-pyqt6,
+Description: desktop display for a Tempest weather station
+ MP Tempest shows the outside temperature, humidity, rain, wind speed, peak
+ gust and wind direction from a Tempest weather station in a narrow, upright
+ window. It listens for the packets the station's hub broadcasts on the local
+ network, so it needs no account and no internet connection.

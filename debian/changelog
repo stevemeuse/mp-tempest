@@ -1,0 +1,12 @@
+mp-tempest (0.0.1) unstable; urgency=medium
+
+  * First release: a narrow, upright window with the outside temperature,
+    humidity, rain, wind and peak gust from a Tempest weather station, and a
+    compass rose for the wind direction.
+  * Listens to the station's hub directly on the local network: no account, no
+    internet connection.
+  * Rain and peak gust since midnight are kept when the program restarts.
+  * US or metric units (Main > Setup), and a smaller Compact layout (View >
+    Compact).
+
+ -- Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com>  Mon, 28 Dec 2026 13:00:00 -0500

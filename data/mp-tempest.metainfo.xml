@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>mp-tempest</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>MP Tempest</name>
+  <developer id="io.github.stevemeuse">
+    <name>Steve Meuse, N1JFU</name>
+  </developer>
+  <summary>Desktop display for a Tempest weather station</summary>
+  <description>
+    <p>MP Tempest shows the outside temperature, humidity, rain, wind speed, peak gust and
+    wind direction from a Tempest weather station in a narrow, upright window.</p>
+    <p>It listens for the packets the station's hub broadcasts on the local network, so it
+    needs no account and no internet connection.</p>
+  </description>
+  <url type="homepage">https://github.com/stevemeuse/mp-tempest</url>
+  <url type="bugtracker">https://github.com/stevemeuse/mp-tempest/issues</url>
+  <url type="vcs-browser">https://github.com/stevemeuse/mp-tempest</url>
+  <launchable type="desktop-id">mp-tempest.desktop</launchable>
+  <categories><category>Utility</category><category>HamRadio</category></categories>
+  <releases>
+    <release version="0.0.1" date="2026-12-28">
+      <description>
+        <ul>
+          <li>First release: a narrow, upright window with the outside temperature, humidity, rain, wind and peak gust from a Tempest weather station, and a compass rose for the wind direction.</li>
+          <li>Listens to the station's hub directly on the local network: no account, no internet connection.</li>
+          <li>Rain and peak gust since midnight are kept when the program restarts.</li>
+          <li>US or metric units (Main &gt; Setup), and a smaller Compact layout (View &gt; Compact).</li>
+        </ul>
+      </description>
+    </release>
+  </releases>
+</component>

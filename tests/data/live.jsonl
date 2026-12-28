@@ -1,0 +1,4 @@
+{"serial_number":"ST-00000001","type":"rapid_wind","hub_sn":"HB-00000001","ob":[1798480085,17.67,42]}
+{"serial_number":"HB-00000001","type":"hub_status","firmware_revision":"194","uptime":171719,"rssi":-57,"timestamp":1798480091,"reset_flags":"BOR,PIN,POR","seq":17154,"radio_stats":[26,1,0,3,45071],"mqtt_stats":[4,0]}
+{"serial_number":"ST-00000001","type":"device_status","hub_sn":"HB-00000001","timestamp":1798480101,"uptime":42467932,"voltage":2.628,"firmware_revision":181,"rssi":-52,"hub_rssi":-51,"sensor_status":666111,"debug":0}
+{"serial_number":"ST-00000001","type":"obs_st","hub_sn":"HB-00000001","obs":[[1798480101,6.45,16.02,23.61,42,3,1004.61,9.21,95.57,1400,0.03,12,0.247559,1,0,0,2.628,1]],"firmware_revision":181}

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- MP Tempest: an upright display in the MP palette, a reading above a compass rose -->
+  <rect x="10" y="2" width="44" height="60" rx="7" fill="#23303f"/>
+  <rect x="14" y="6" width="36" height="52" rx="4" fill="#10161c" stroke="#3b4c60" stroke-width="1.5"/>
+  <rect x="19" y="11" width="19" height="7" rx="2" fill="#ff9f1c"/>
+  <circle cx="43" cy="13" r="2" fill="none" stroke="#ff9f1c" stroke-width="1.5"/>
+  <circle cx="32" cy="38" r="15" fill="none" stroke="#e8eef2" stroke-opacity="0.5" stroke-width="1.5"/>
+  <path d="M32 23v4M32 49v4M17 38h4M43 38h4" stroke="#e8eef2" stroke-width="2"/>
+  <path d="M43.5 26.5 L36 42 L32.5 37.5 L28 34 Z" fill="#3ad6ff"/>
+</svg>
