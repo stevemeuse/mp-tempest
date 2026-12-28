@@ -74,13 +74,15 @@ top and Setup.
 
 ### The tray icon
 
-The window's minimize button, or **Main ▸ Minimize to tray**, hides the window from the screen and
-the taskbar, and puts the temperature in the system tray, in the
-desktop's panel. MP Tempest keeps listening, and keeps counting rain and gusts. Click the icon to
-bring the window back, or right-click it for the other readings and Quit. The number is grey
-when the station isn't being heard.
+While MP Tempest runs, the temperature is in the system tray, in the desktop's panel. The number is
+grey when the station isn't being heard. Click it to hide the window, and again to bring it back.
+Right-click it for the other readings and Quit. (On macOS, a click opens that menu, which can also
+show and hide the window.)
 
-To start that way every time, turn on **Start minimized to the tray** in Setup. With **Start at
+The window's minimize button and **Main ▸ Minimize to tray** hide the window too, from the screen
+and the taskbar. While it's hidden, MP Tempest keeps listening, and keeps counting rain and gusts.
+
+To start with the window hidden every time, turn on **Start minimized to the tray** in Setup. With **Start at
 login** as well, the temperature is in the panel whenever you log in. Closing the window
 still quits.
 

@@ -20,6 +20,14 @@
   <launchable type="desktop-id">mp-tempest.desktop</launchable>
   <categories><category>Utility</category><category>HamRadio</category></categories>
   <releases>
+    <release version="0.0.2" date="2026-12-28">
+      <description>
+        <ul>
+          <li>The tray icon now stays in the tray the whole time MP Tempest runs, not only while the window is hidden.</li>
+          <li>Click the tray icon to hide the window, and again to bring it back. Its right-click menu has Hide window / Show window too.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.0.1" date="2026-12-28">
       <description>
         <ul>

@@ -20,8 +20,8 @@ account and no internet connection.
   restart, but count only while MP Tempest is running (see [below](#the-tempest-protocol))
 - Barometric pressure, adjusted to sea level once you enter the station's elevation
 - US (°F, mph, inches) or metric (°C, km/h, mm) units
-- Minimizes to a tray icon that shows the temperature, and can start that way, at login if
-  you like
+- A tray icon shows the temperature; click it to show or hide the window. It can start with
+  just the icon, at login if you like
 - Full and Compact layouts, each remembering its size; Always on top
 - Shares the port, so other Tempest programs on the same computer keep working
 

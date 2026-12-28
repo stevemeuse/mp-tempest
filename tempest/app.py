@@ -63,8 +63,9 @@ class MainWindow(QMainWindow):
         self._layout: str | None = None
         self._narrow = False                   # labels above their values
         self.tray = tray.Tray(APP_NAME, self)
-        self.tray.show_window.connect(self.show_from_tray)
+        self.tray.toggle_window.connect(self.toggle_window)
         self.tray.quit.connect(self.close)
+        self._closed = False
         self.in_tray = False
         self._tray_geometry = ""               # the window's place while it's hidden, base64
         self._build_ui()
@@ -332,9 +333,31 @@ class MainWindow(QMainWindow):
     def changeEvent(self, e) -> None:
         """The title bar's minimize button: to the tray, off the taskbar."""
         super().changeEvent(e)
-        if e.type() == QEvent.Type.WindowStateChange and self.isMinimized() and \
-                not e.oldState() & Qt.WindowState.WindowMinimized:
+        if e.type() != QEvent.Type.WindowStateChange:
+            return
+        self.tray.set_open(self._on_screen())
+        if self.isMinimized() and not e.oldState() & Qt.WindowState.WindowMinimized:
             QTimer.singleShot(MINIMIZE_MS, self._minimized)
+
+    def showEvent(self, e) -> None:
+        super().showEvent(e)
+        self.tray.set_open(self._on_screen())
+
+    def _on_screen(self) -> bool:
+        """False also on another workspace, where some window managers say it's minimized."""
+        return self.isVisible() and not self.isMinimized()
+
+    def toggle_window(self) -> None:
+        """A click on the tray icon. An open Setup or message goes to the front instead: hiding
+        the window behind it would leave it on its own."""
+        dialog = QApplication.activeModalWidget()
+        if dialog is not None:
+            dialog.raise_()
+            dialog.activateWindow()
+        elif self._on_screen():
+            self.minimize_to_tray()
+        else:
+            self.show_from_tray()
 
     def _minimized(self) -> None:
         if self.settings.minimize_to_tray and self.isMinimized() and self.isVisible() and tray.available() \
@@ -342,7 +365,7 @@ class MainWindow(QMainWindow):
             self.minimize_to_tray()
 
     def minimize_to_tray(self) -> None:
-        """Hide the window and leave the tray icon, which brings it back."""
+        """Hide the window, leaving just the tray icon, which brings it back."""
         if not tray.available():
             self.st_msg.setText("This desktop has no system tray")
             self.showMinimized()
@@ -352,28 +375,34 @@ class MainWindow(QMainWindow):
         self.in_tray = True
         self.tray.icon.show()
         self.hide()
+        self.tray.set_open(False)
 
     def show_from_tray(self) -> None:
-        self.in_tray = False
-        if self._tray_geometry:                # some window managers forget it
+        if self.in_tray and self._tray_geometry:       # some window managers forget it
             self.restoreGeometry(QByteArray.fromBase64(self._tray_geometry.encode("ascii")))
+        self.in_tray = False
         self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
         self.show()
         self.raise_()
         self.activateWindow()
-        self.tray.icon.hide()
 
     def start_in_tray(self, wait: float = TRAY_WAIT_S) -> None:
-        """Start as the icon alone. With no tray after ``wait`` seconds, show the window:
-        otherwise there would be no way to reach the program."""
+        """Start as the icon alone."""
         self.in_tray = True
         self._tray_geometry = self.settings.window_geometry
+        self.show_tray_icon(wait)
+
+    def show_tray_icon(self, wait: float = TRAY_WAIT_S) -> None:
+        """The icon stays while the program runs. With no tray after ``wait`` seconds, show the
+        window: otherwise there would be no way to reach the program."""
+        if self._closed:
+            return
         if tray.available():
             self.tray.icon.show()
-        elif wait <= 0:
+        elif wait > 0:
+            QTimer.singleShot(1000, lambda: self.show_tray_icon(wait - 1))
+        elif self.in_tray:
             self.show_from_tray()
-        else:
-            QTimer.singleShot(1000, lambda: self.in_tray and self.start_in_tray(wait - 1))
 
     def _geometry_text(self) -> str:
         return bytes(self.saveGeometry().toBase64()).decode("ascii")
@@ -432,6 +461,7 @@ class MainWindow(QMainWindow):
                    __author__, __url__)
 
     def closeEvent(self, e) -> None:
+        self._closed = True
         self._midnight.stop()
         self.station.stop()
         self.tray.icon.hide()
@@ -482,6 +512,7 @@ def main(port: int | None = None) -> int:
         w.start_in_tray()
     else:
         w.show()
+        w.show_tray_icon()
     w.start()
     w.updates.start()
     return app.exec()
