@@ -5,6 +5,7 @@ from __future__ import annotations
 
 UNITS = [("us", "US (°F, mph, inches)"), ("metric", "Metric (°C, km/h, mm)")]
 NONE = "—"
+FOOT = 0.3048             # m
 POINTS = ("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
           "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
 
@@ -25,6 +26,22 @@ def degrees(c: float | None, units: str) -> str:
 
 def humidity(percent: float | None) -> str:
     return NONE if percent is None else f"{percent:.0f} %"
+
+
+def sea_level(hpa: float | None, elevation: float) -> float | None:
+    """Station pressure adjusted to sea level, as weather reports give it. ``elevation`` in
+    metres. The formula is the one WeatherFlow publishes, so it matches the Tempest app."""
+    if hpa is None:
+        return None
+    lapse, temp = 0.0065, 288.15             # standard atmosphere: K/m, K
+    k = 287.05 * lapse / 9.80665
+    return hpa * (1 + (1013.25 / hpa) ** k * lapse * elevation / temp) ** (1 / k)
+
+
+def pressure(hpa: float | None, units: str) -> str:
+    if hpa is None:
+        return NONE
+    return f"{hpa:.1f} hPa" if units == "metric" else f"{hpa / 33.8639:.2f} in"
 
 
 def speed(ms: float | None, units: str) -> str:

@@ -6,11 +6,11 @@ import sys
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QByteArray, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QByteArray, QEvent, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QActionGroup, QIcon, QKeySequence
 from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow, QMenu, QMessageBox, QVBoxLayout, QWidget
 
-from . import __author__, __url__, __version__, tray, units
+from . import __author__, __url__, __version__, minimized, tray, units
 from .helpmenu import show_about, show_user_guide
 from .settings import Settings
 from .settings_base import with_profile
@@ -18,7 +18,7 @@ from .setup_dialog import SetupDialog
 from .station import Observation, Station, Wind
 from .style import (BAD_COLOR, BG_COLOR, DIM_TEXT, FORWARD_COLOR, GOOD_COLOR, OFFLINE, REFLECTED_COLOR,
                     TEXT_COLOR)
-from .theme import THEMES, ThemeManager
+from .theme import THEMES, ThemeManager, window_id
 from .today import Today
 from .updates import Updates
 from .widgets import CompassRose, ElidedLabel, StackingBox, TemperatureHud
@@ -26,15 +26,16 @@ from .widgets import CompassRose, ElidedLabel, StackingBox, TemperatureHud
 APP_NAME = "MP Tempest"
 ROOT = Path(__file__).resolve().parent.parent
 
-# Full is everything; Compact has a smaller temperature and compass, and no rain rate or status bar.
+# Full is everything; Compact has a smaller temperature and compass, and no pressure, rain rate or status bar.
 LAYOUTS = (("full", "&Full", "Ctrl+Shift+1"),
            ("compact", "&Compact", "Ctrl+Shift+2"))
 # First-time sizes; wider if the font needs it for labels beside their values
-DEFAULT_SIZES = {"full": QSize(270, 520), "compact": QSize(190, 376)}
+DEFAULT_SIZES = {"full": QSize(270, 560), "compact": QSize(190, 376)}
 
 CALM_MS = 0.1              # below this (m/s) the station's direction means nothing
 LIVE_WIND_S = 15           # no live wind for this long: use the regular report's average
 
+MINIMIZE_MS = 100          # for the window manager to finish minimizing, before looking at how
 TRAY_WAIT_S = 20           # at login the panel can start after us: wait this long for its tray
 
 OK_COLOR = GOOD_COLOR.name()
@@ -91,6 +92,7 @@ class MainWindow(QMainWindow):
         self.temp.sample("temp", "100.8 °F")
         self.temp.set_show_dot(True)
         self.humidity = StackingBox("Humidity", "100 %")
+        self.pressure = StackingBox("Pressure", "1088.8 hPa")
         self.rain = StackingBox("Rain today", "88.88 in")
         self.rain.setToolTip("Rain since midnight, while MP Tempest was running")
         self.rate = StackingBox("Rain rate", "88.88 in/h")
@@ -101,7 +103,7 @@ class MainWindow(QMainWindow):
         self.gust.setToolTip("Highest gust since midnight, while MP Tempest was running")
         self.compass = CompassRose()
         self.compass.setToolTip("The arrow is where the wind comes from, pointing the way it blows")
-        self.boxes = (self.humidity, self.rain, self.rate, self.speed, self.gust)
+        self.boxes = (self.humidity, self.pressure, self.rain, self.rate, self.speed, self.gust)
         self.outer = QVBoxLayout(canvas)
         for w in (self.temp, *self.boxes):
             self.outer.addWidget(w)
@@ -182,6 +184,7 @@ class MainWindow(QMainWindow):
         self._layout = self.settings.layout = key
         full = key == "full"
         self.rate.setVisible(full)
+        self.pressure.setVisible(full)
         self.statusBar().setVisible(full)
         self.compass.set_compact(not full)
         self.outer.setSpacing(6 if full else 4)
@@ -301,6 +304,11 @@ class MainWindow(QMainWindow):
         self.temp.set("temp", units.temperature(temp, u), color(FORWARD_COLOR, temp))
         hum = o.humidity if o else None
         self.humidity.set(units.humidity(hum), color(TEXT_COLOR, hum))
+        elevation = self.settings.elevation
+        pressure = units.sea_level(o.pressure, elevation) if o else None
+        self.pressure.set(units.pressure(pressure, u), color(TEXT_COLOR, pressure))
+        self.pressure.setToolTip("Barometric pressure, adjusted to sea level" if elevation else
+                                 "Pressure at the station. For sea level, set its elevation in Setup.")
         rate = o.rain_rate() if o else None
         self.rate.set(units.rain_rate(rate, u), color(TEXT_COLOR, rate))
         rain = self.today.rain if self.today.date else None
@@ -314,12 +322,25 @@ class MainWindow(QMainWindow):
         if speed is not None and self.compass.text()[0] != units.NONE:
             wind = "calm" if self.compass.calm else f"{wind} from {self.compass.text()[0]}"
         lines = [f"Outside: {units.temperature(temp, u)}", f"Humidity: {self.humidity.value}",
+                 f"Pressure: {self.pressure.value}",
                  f"Rain today: {self.rain.value}", f"Wind: {wind}", f"Peak gust: {self.gust.value}"]
         if not live:
             lines.append("Not connected")
         self.tray.set(units.degrees(temp, u), color(FORWARD_COLOR, temp), lines)
 
     # ---- the tray -------------------------------------------------------------
+    def changeEvent(self, e) -> None:
+        """The title bar's minimize button: to the tray, off the taskbar."""
+        super().changeEvent(e)
+        if e.type() == QEvent.Type.WindowStateChange and self.isMinimized() and \
+                not e.oldState() & Qt.WindowState.WindowMinimized:
+            QTimer.singleShot(MINIMIZE_MS, self._minimized)
+
+    def _minimized(self) -> None:
+        if self.settings.minimize_to_tray and self.isMinimized() and self.isVisible() and tray.available() \
+                and minimized.by_user(window_id(self)):
+            self.minimize_to_tray()
+
     def minimize_to_tray(self) -> None:
         """Hide the window and leave the tray icon, which brings it back."""
         if not tray.available():
@@ -336,7 +357,8 @@ class MainWindow(QMainWindow):
         self.in_tray = False
         if self._tray_geometry:                # some window managers forget it
             self.restoreGeometry(QByteArray.fromBase64(self._tray_geometry.encode("ascii")))
-        self.showNormal() if self.isMinimized() else self.show()
+        self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
+        self.show()
         self.raise_()
         self.activateWindow()
         self.tray.icon.hide()

@@ -37,6 +37,7 @@ class Observation:
     wind_avg: float | None = None    # m/s, over the report interval
     gust: float | None = None        # m/s, highest in the report interval
     direction: float | None = None   # degrees the wind blows from
+    pressure: float | None = None    # hPa at the station, not adjusted to sea level
     temperature: float | None = None     # °C
     humidity: float | None = None        # %
     rain: float | None = None        # mm since the previous report
@@ -86,9 +87,9 @@ def parse_packet(data: bytes) -> list[Wind | Observation]:
             if isinstance(o, list) and (epoch := _epoch(o)) is not None:
                 out.append(Observation(
                     serial, epoch, wind_avg=_num(o, 2, 0, 150), gust=_num(o, 3, 0, 150),
-                    direction=_num(o, 4, 0, 360), temperature=_num(o, 7, -90, 70),
-                    humidity=_num(o, 8, 0, 100), rain=_num(o, 12, 0, 500),
-                    interval=_num(o, 17, 1, 60) or 1.0))
+                    direction=_num(o, 4, 0, 360), pressure=_num(o, 6, 300, 1100),
+                    temperature=_num(o, 7, -90, 70), humidity=_num(o, 8, 0, 100),
+                    rain=_num(o, 12, 0, 500), interval=_num(o, 17, 1, 60) or 1.0))
         return out
     return []
 

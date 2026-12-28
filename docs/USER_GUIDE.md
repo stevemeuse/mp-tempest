@@ -24,6 +24,7 @@ If the window stays at **Not connected**:
 |---|---|
 | Outside | Temperature, updated once a minute |
 | Humidity | Relative humidity, updated once a minute |
+| Pressure | Barometric pressure, updated once a minute (Full layout only) |
 | Rain today | Rain since midnight |
 | Rain rate | Rain per hour, from the last minute's rain |
 | Wind | Wind speed now, updated every 3 seconds |
@@ -35,6 +36,13 @@ blows. With the arrow at the top, it's a north wind. The middle shows the same t
 compass point and in degrees, or **Calm** when there's no wind.
 
 Grey values are the last ones heard before the station went quiet.
+
+### Pressure
+
+The station measures the pressure where it stands. Weather reports and the Tempest app adjust
+theirs to sea level, so they read higher, by about 1 inch (34 hPa) for every 1000 feet (300 m). To
+see the same figure, enter the **Station elevation** in Setup: the height of the ground above sea
+level plus the station's height above the ground.
 
 ### Rain today and Peak gust
 
@@ -55,7 +63,7 @@ daily figures can therefore be higher.
 ### View
 
 - **Full** (Ctrl+Shift+1): everything.
-- **Compact** (Ctrl+Shift+2): a smaller window without the rain rate and status bar. The dot
+- **Compact** (Ctrl+Shift+2): a smaller window without the pressure, rain rate and status bar. The dot
   beside the temperature is green while the station is being heard, and red when it isn't.
 - **Always on top**: keep the window above the others.
 - **Theme**: System, Light or Dark, for the menus, dialogs and title bar.
@@ -66,7 +74,8 @@ top and Setup.
 
 ### The tray icon
 
-**Main ▸ Minimize to tray** hides the window and puts the temperature in the system tray, in the
+The window's minimize button, or **Main ▸ Minimize to tray**, hides the window from the screen and
+the taskbar, and puts the temperature in the system tray, in the
 desktop's panel. MP Tempest keeps listening, and keeps counting rain and gusts. Click the icon to
 bring the window back, or right-click it for the other readings and Quit. The number is grey
 when the station isn't being heard.
@@ -90,8 +99,13 @@ window is minimized as usual instead.
   choose yours by the serial number on the station. Every station heard since start-up is
   listed.
 - **UDP port**: 50222, where every hub sends. There's normally no reason to change it.
+- **Station elevation**: adjusts the pressure to sea level; at 0 it isn't adjusted. In feet or
+  metres, following Units.
 - **Units**: US (°F, mph, inches) or Metric (°C, km/h, mm).
 - **Theme**: the same as View ▸ Theme.
+- **Minimize button hides to the tray**: on unless you turn it off; then the button leaves the window
+  on the taskbar, and only Main ▸ Minimize to tray uses the tray. (On Wayland desktops the button
+  may always do that.)
 - **Start at login**: start with your desktop. This is the same switch as the *MP Tempest* entry in
   the desktop's Startup Applications. (Linux only.)
 - **Start minimized to the tray**: start as the tray icon, without the window.

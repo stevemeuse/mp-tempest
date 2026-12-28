@@ -53,3 +53,5 @@ make install DESTDIR=%{buildroot} PREFIX=%{_prefix} PYTHON=%{__python3}
 - US or metric units (Main > Setup), and a smaller Compact layout (View > Compact).
 - Main > Minimize to tray (Ctrl+M) leaves just the temperature in the system tray; Setup can start it that way.
 - Main > Setup > Start at login starts it with your desktop.
+- The window's minimize button also hides it to the tray, off the taskbar; Setup can turn that off.
+- Barometric pressure in the Full layout; set the station's elevation in Setup to adjust it to sea level.

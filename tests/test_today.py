@@ -85,9 +85,18 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(units.rain(12.7, "metric"), "12.7 mm")
         self.assertEqual(units.rain_rate(14.85, "metric"), "14.8 mm/h")
 
+    def test_pressure(self):
+        self.assertEqual(units.pressure(1013.25, "us"), "29.92 in")
+        self.assertEqual(units.pressure(1013.25, "metric"), "1013.2 hPa")
+        self.assertEqual(units.sea_level(1004.61, 0), 1004.61)
+        # the standard atmosphere: 954.61 hPa at 500 m, 898.75 at 1000 m, both 1013.25 at sea level
+        self.assertAlmostEqual(units.sea_level(954.61, 500), 1013.25, delta=0.05)
+        self.assertAlmostEqual(units.sea_level(898.75, 1000), 1013.25, delta=0.05)
+        self.assertIsNone(units.sea_level(None, 500))
+
     def test_nothing(self):
         for text in (units.temperature(None, "us"), units.humidity(None), units.speed(None, "us"),
-                     units.rain(None, "us"), units.rain_rate(None, "metric")):
+                     units.rain(None, "us"), units.pressure(None, "us"), units.rain_rate(None, "metric")):
             self.assertEqual(text, "—")
 
     def test_compass_points(self):

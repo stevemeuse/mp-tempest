@@ -1,7 +1,7 @@
 # MP Tempest
 
 A small desktop display for a **Tempest weather station** on Linux: outside temperature,
-humidity, rain, wind speed, peak gust and a compass rose for the wind direction, in a narrow,
+humidity, pressure, rain, wind speed, peak gust and a compass rose for the wind direction, in a narrow,
 upright window. It hears the station's hub directly on the local network, so it needs no
 account and no internet connection.
 
@@ -18,6 +18,7 @@ account and no internet connection.
   station sends it
 - Rain since midnight and the rain rate; the highest gust since midnight. Both are kept over a
   restart, but count only while MP Tempest is running (see [below](#the-tempest-protocol))
+- Barometric pressure, adjusted to sea level once you enter the station's elevation
 - US (°F, mph, inches) or metric (°C, km/h, mm) units
 - Minimizes to a tray icon that shows the temperature, and can start that way, at login if
   you like

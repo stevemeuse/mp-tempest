@@ -29,6 +29,8 @@
           <li>US or metric units (Main &gt; Setup), and a smaller Compact layout (View &gt; Compact).</li>
           <li>Main &gt; Minimize to tray (Ctrl+M) leaves just the temperature in the system tray; Setup can start it that way.</li>
           <li>Main &gt; Setup &gt; Start at login starts it with your desktop.</li>
+          <li>The window's minimize button also hides it to the tray, off the taskbar; Setup can turn that off.</li>
+          <li>Barometric pressure in the Full layout; set the station's elevation in Setup to adjust it to sea level.</li>
         </ul>
       </description>
     </release>
