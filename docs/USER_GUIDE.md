@@ -2,7 +2,8 @@
 
 MP Tempest shows the weather from a Tempest weather station in a narrow, upright window.
 It hears the station's hub directly on your network. There is nothing to log in to, and
-it works without an internet connection.
+it works without an internet connection. Away from home, it can get your station from
+Tempest's servers instead: see [Online](#online).
 
 ## Getting started
 
@@ -97,10 +98,23 @@ window is minimized as usual instead.
 
 ## Setup
 
+- **Source**: *This network (the hub)*, the normal choice, or *Online (tempestwx.com)*: see
+  [Online](#online).
+
+For *This network*:
+
 - **Station**: normally *The first one heard*. If there are two stations on your network,
   choose yours by the serial number on the station. Every station heard since start-up is
   listed.
 - **UDP port**: 50222, where every hub sends. There's normally no reason to change it.
+
+For *Online*:
+
+- **Station ID**: the number at the end of your station's address on tempestwx.com.
+- **Token**: your personal access token (see below).
+
+For both:
+
 - **Station elevation**: adjusts the pressure to sea level; at 0 it isn't adjusted. In feet or
   metres, following Units.
 - **Units**: US (°F, mph, inches) or Metric (°C, km/h, mm).
@@ -112,6 +126,23 @@ window is minimized as usual instead.
   the desktop's Startup Applications. (Linux only.)
 - **Start minimized to the tray**: start as the tray icon, without the window.
 - **Check GitHub for a newer version once a day**.
+
+## Online
+
+With **Source** set to *Online* in Setup, MP Tempest gets your station's reports from Tempest's
+servers over the internet, so it works anywhere. They come as often as from the hub: the wind
+every 3 seconds, the rest once a minute.
+
+Tempest's servers need a **personal access token**: sign in at tempestwx.com, go to
+**Settings ▸ Data Authorizations ▸ Create Token**, and paste the token into Setup. A token reads
+only the stations of the account that made it, so this works for your own station, not for
+someone else's. MP Tempest keeps the token in the system keyring (GNOME Keyring, KWallet). With
+no keyring it is kept until you quit, and you are asked for it again next time.
+
+If the status bar says so, online also needs `python3-pyqt6.qtwebsockets`:
+`sudo apt install python3-pyqt6.qtwebsockets`.
+
+As with the hub, today's rain and peak gust count only while MP Tempest is running.
 
 ## Two stations at once
 

@@ -16,6 +16,8 @@ Requires:       python3-PyQt6
 %else
 Requires:       python3-pyqt6
 %endif
+# Online reports: the token in the keyring (QtWebSockets comes with Fedora's python3-pyqt6)
+Recommends:     python3-keyring
 
 %description
 MP Tempest shows the outside temperature, humidity, rain, wind speed, peak

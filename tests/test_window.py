@@ -8,8 +8,10 @@ from PyQt6.QtWidgets import QSystemTrayIcon
 
 from tests import APP
 from tests.fake_hub import SERIAL, obs_st, rapid_wind
-from tempest import minimized, tray
+from tests.test_online import DEVICE, OBS_ST
+from tempest import minimized, online, tray
 from tempest.app import MainWindow
+from tempest.online import OnlineStation
 from tempest.settings import Settings
 from tempest.setup_dialog import SetupDialog
 from tempest.style import FORWARD_COLOR, OFFLINE
@@ -353,6 +355,85 @@ class WindowTests(unittest.TestCase):
         w.port_override = (50222, 0)
         w.close()
         self.assertEqual(Settings.load().port, 50222)
+
+    # ---- online ---------------------------------------------------------------
+    def online_window(self) -> MainWindow:
+        online.set_token("abc")
+        self.addCleanup(online.set_token, "")
+        with mock.patch.object(OnlineStation, "_connect"):        # no real network in tests
+            return self.window(source="online", station_id="1234")
+
+    def test_local_is_the_default(self):
+        self.assertEqual(Settings().source, "local")
+        w = self.window()
+        self.assertIs(w.source, w.station)
+
+    def test_online_without_a_token(self):
+        w = self.window(source="online", station_id="1234")
+        self.assertIn("No access token", w.st_msg.text())
+        self.assertIn("Not connected", w.conn_label.text())
+        self.assertEqual(w.station.local_port(), 0)               # not listening on the network too
+
+    def test_online_readings(self):
+        w = self.online_window()
+        w.online.devices, w.online.serial, w.online.name = {DEVICE: SERIAL}, SERIAL, "Back yard"
+        w.online.handle(OBS_ST)
+        self.assertEqual(self.temp(w), ["83.8 °F", FORWARD_COLOR])
+        self.assertIn("Connected", w.conn_label.text())
+        self.assertIn("Tempest's servers: station 1234 (Back yard)", w.conn_label.toolTip())
+
+    def test_setup_shows_the_rows_for_the_source(self):
+        d = SetupDialog(Settings())
+        self.assertEqual(d.source.currentData(), "local")
+        self.assertTrue(d.conn_form.isRowVisible(d.port))
+        self.assertFalse(d.conn_form.isRowVisible(d.token))
+        d.source.setCurrentIndex(d.source.findData("online"))
+        self.assertFalse(d.conn_form.isRowVisible(d.port))
+        self.assertTrue(d.conn_form.isRowVisible(d.station_id))
+        self.assertTrue(d.conn_form.isRowVisible(d.token))
+        self.assertTrue(d.conn_form.isRowVisible(d.elevation))
+
+    def test_setup_notes_are_not_cut_off(self):
+        d = SetupDialog(Settings(source="online"))
+        self.addCleanup(d.close)
+        d.show()
+        settle()
+        n = d.online_note
+        self.assertGreaterEqual(n.height(), n.heightForWidth(n.width()))
+
+    def test_setup_online_round_trip(self):
+        self.addCleanup(online.set_token, "")
+        d = SetupDialog(Settings())
+        d.source.setCurrentIndex(d.source.findData("online"))
+        d.station_id.setText("154689")
+        d.token.setText(" secret ")
+        self.assertTrue(d.token_changed())
+        d.apply_token()
+        s = d.result_settings()
+        self.assertEqual((s.source, s.station_id), ("online", "154689"))
+        self.assertEqual(online.get_token(), "secret")
+        again = SetupDialog(s)
+        self.assertEqual(again.token.text(), "secret")
+        self.assertFalse(again.token_changed())
+
+    def test_switching_source_reconnects(self):
+        w = self.window()
+        self.assertTrue(w.station.local_port())
+        new = Settings(**{**vars(w.settings), "source": "online", "station_id": "1234"})
+        w.apply_setup(new)
+        self.assertEqual(w.station.local_port(), 0)
+        self.assertIn("No access token", w.st_msg.text())
+        w.apply_setup(Settings(**{**vars(new), "source": "local"}))
+        self.assertTrue(w.station.local_port())
+        self.assertEqual(w.online.problem, "")
+
+    def test_new_token_reconnects(self):
+        w = self.online_window()
+        with mock.patch.object(w, "start") as start:
+            w.apply_setup(Settings(**vars(w.settings)))
+            start.assert_not_called()
+            w.apply_setup(Settings(**vars(w.settings)), reconnect=True)
+            start.assert_called_once()
 
 
 if __name__ == "__main__":

@@ -69,6 +69,11 @@ def parse_packet(data: bytes) -> list[Wind | Observation]:
         msg = json.loads(data)
     except (ValueError, RecursionError):         # ValueError includes bad UTF-8
         return []
+    return parse_message(msg)
+
+
+def parse_message(msg: object) -> list[Wind | Observation]:
+    """A decoded report, from the hub or from Tempest's servers (which send the same arrays)."""
     if not isinstance(msg, dict) or not isinstance(msg.get("serial_number"), str):
         return []
     serial, kind = msg["serial_number"], msg.get("type")
@@ -94,30 +99,70 @@ def parse_packet(data: bytes) -> list[Wind | Observation]:
     return []
 
 
-class Station(QObject):
-    """Listens for one station's broadcasts. With no serial number given it takes the
-    first station it hears and stays with it, so two on one network don't get mixed."""
+class Source(QObject):
+    """Where the reports come from: the hub on this network (``Station``) or Tempest's servers
+    (``online.OnlineStation``). Both show one station, and notice when it goes quiet."""
 
     wind = pyqtSignal(object)                # Wind
     observation = pyqtSignal(object)         # Observation
     connected_changed = pyqtSignal(bool)     # the station is being heard, or has gone quiet
-    problem_changed = pyqtSignal(str)        # why the port can't be opened (it keeps trying); "" = open
+    problem_changed = pyqtSignal(str)        # why it can't get reports (it keeps trying); "" = none
 
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)
-        self.port = 0
         self.serial = ""                     # the station being shown, "" until one is heard
-        self.sender = ""                     # the hub's address
         self.heard: list[str] = []           # every station heard, for Setup
         self.is_connected = False
         self.problem = ""
         self._last = 0.0
         self._silence = MIN_SILENCE_S
+        self._check = QTimer(self, interval=CHECK_MS)
+        self._check.timeout.connect(self.check_silence)
+
+    def take(self, reports: list[Wind | Observation]) -> bool:
+        """Pass on the chosen station's reports; True if there was one."""
+        took = False
+        for report in reports:
+            if report.serial not in self.heard:
+                self.heard.append(report.serial)
+            if not self.serial:
+                self.serial = report.serial
+            if report.serial != self.serial:
+                continue
+            took = True
+            self._last = time.monotonic()
+            if isinstance(report, Observation):
+                self._silence = max(MIN_SILENCE_S, report.interval * 60 * 2 + 30)
+            self._set_connected(True)
+            (self.wind if isinstance(report, Wind) else self.observation).emit(report)
+        return took
+
+    def check_silence(self) -> None:
+        if self.is_connected and time.monotonic() - self._last > self._silence:
+            self._set_connected(False)
+
+    def _set_problem(self, text: str) -> None:
+        if text != self.problem:
+            self.problem = text
+            self.problem_changed.emit(text)
+
+    def _set_connected(self, on: bool) -> None:
+        if on != self.is_connected:
+            self.is_connected = on
+            self.connected_changed.emit(on)
+
+
+class Station(Source):
+    """Listens for one station's broadcasts. With no serial number given it takes the
+    first station it hears and stays with it, so two on one network don't get mixed."""
+
+    def __init__(self, parent: QObject | None = None):
+        super().__init__(parent)
+        self.port = 0
+        self.sender = ""                     # the hub's address
         self._sock: QUdpSocket | None = None
         self._retry = QTimer(self, singleShot=True, interval=RETRY_MS)
         self._retry.timeout.connect(self._open)
-        self._check = QTimer(self, interval=CHECK_MS)
-        self._check.timeout.connect(self.check_silence)
 
     def start(self, port: int, serial: str = "") -> None:
         """Listen on ``port`` for station ``serial`` ("" = the first one heard)."""
@@ -132,6 +177,7 @@ class Station(QObject):
             self._sock.close()
             self._sock.deleteLater()
             self._sock = None
+        self._set_problem("")
         self._set_connected(False)
 
     def local_port(self) -> int:
@@ -158,30 +204,5 @@ class Station(QObject):
             self.handle(bytes(d.data()), d.senderAddress().toString())
 
     def handle(self, data: bytes, sender: str = "") -> None:
-        for report in parse_packet(data):
-            if report.serial not in self.heard:
-                self.heard.append(report.serial)
-            if not self.serial:
-                self.serial = report.serial
-            if report.serial != self.serial:
-                continue
-            self._last = time.monotonic()
+        if self.take(parse_packet(data)):
             self.sender = sender
-            if isinstance(report, Observation):
-                self._silence = max(MIN_SILENCE_S, report.interval * 60 * 2 + 30)
-            self._set_connected(True)
-            (self.wind if isinstance(report, Wind) else self.observation).emit(report)
-
-    def check_silence(self) -> None:
-        if self.is_connected and time.monotonic() - self._last > self._silence:
-            self._set_connected(False)
-
-    def _set_problem(self, text: str) -> None:
-        if text != self.problem:
-            self.problem = text
-            self.problem_changed.emit(text)
-
-    def _set_connected(self, on: bool) -> None:
-        if on != self.is_connected:
-            self.is_connected = on
-            self.connected_changed.emit(on)

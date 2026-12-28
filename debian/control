@@ -17,6 +17,8 @@ Architecture: all
 Depends: ${misc:Depends},
          ${python3:Depends},
          python3-pyqt6,
+Recommends: python3-pyqt6.qtwebsockets,
+            python3-keyring,
 Description: desktop display for a Tempest weather station
  MP Tempest shows the outside temperature, humidity, rain, wind speed, peak
  gust and wind direction from a Tempest weather station in a narrow, upright

@@ -10,12 +10,13 @@ from PyQt6.QtCore import QByteArray, QEvent, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QActionGroup, QIcon, QKeySequence
 from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow, QMenu, QMessageBox, QVBoxLayout, QWidget
 
-from . import __author__, __url__, __version__, minimized, tray, units
+from . import __author__, __url__, __version__, minimized, online, tray, units
 from .helpmenu import show_about, show_user_guide
 from .settings import Settings
 from .settings_base import with_profile
 from .setup_dialog import SetupDialog
-from .station import Observation, Station, Wind
+from .online import OnlineStation
+from .station import Observation, Source, Station, Wind
 from .style import (BAD_COLOR, BG_COLOR, DIM_TEXT, FORWARD_COLOR, GOOD_COLOR, OFFLINE, REFLECTED_COLOR,
                     TEXT_COLOR)
 from .theme import THEMES, ThemeManager, window_id
@@ -51,11 +52,13 @@ class MainWindow(QMainWindow):
         self.theme = theme
         self.port_override: tuple[int, int] | None = None      # (saved port, --port)
         self.updates = Updates(self, lambda: self.settings, APP_NAME, __version__, __url__)
-        self.station = Station(self)
-        self.station.wind.connect(self._on_wind)
-        self.station.observation.connect(self._on_observation)
-        self.station.connected_changed.connect(self._on_connected_changed)
-        self.station.problem_changed.connect(self._show_connection)
+        self.station = Station(self)             # the hub on this network
+        self.online = OnlineStation(self)        # Tempest's servers
+        for src in (self.station, self.online):
+            src.wind.connect(self._on_wind)
+            src.observation.connect(self._on_observation)
+            src.connected_changed.connect(self._on_connected_changed)
+            src.problem_changed.connect(self._show_connection)
         self.today = Today.from_json(settings.today_json)
         self.obs: Observation | None = None
         self.wind: Wind | None = None
@@ -241,10 +244,20 @@ class MainWindow(QMainWindow):
             self.restoreGeometry(QByteArray.fromBase64(self.settings.window_geometry.encode("ascii")))
 
     # ---- the station ----------------------------------------------------------
+    @property
+    def source(self) -> Source:
+        """Where the readings come from now, as chosen in Setup."""
+        return self.online if self.settings.source == "online" else self.station
+
     def start(self) -> None:
         """Listen (again), forgetting the last readings: they may be another station's."""
         self.obs = self.wind = self._live_wind_at = None
-        self.station.start(self.settings.port, self.settings.station)
+        if self.source is self.online:
+            self.station.stop()
+            self.online.start(self.settings.station_id, online.get_token())
+        else:
+            self.online.stop()
+            self.station.start(self.settings.port, self.settings.station)
         self._show_connection()
         self.refresh()
 
@@ -253,16 +266,23 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def _show_connection(self) -> None:
-        st = self.station
+        st = self.source
+        local = st is self.station
         if st.is_connected:
             text, color = "● Connected", OK_COLOR
             message = st.serial
-            tip = f"Hearing {st.serial}" + (f" through the hub at {st.sender}" if st.sender else "")
+            if local:
+                tip = f"Hearing {st.serial}" + (f" through the hub at {st.sender}" if st.sender else "")
+            else:
+                name = f" ({st.name})" if st.name else ""
+                tip = f"Getting {st.serial} from Tempest's servers: station {st.station_id}{name}"
         else:
             text, color = "○ Not connected", ERR_COLOR
-            message = st.problem or (f"Lost {st.serial}" if self.wind or self.obs else "Listening …")
+            waiting = "Listening …" if local else "Connecting …"
+            message = st.problem or (f"Lost {st.serial}" if self.wind or self.obs else waiting)
             wanted = self.settings.station or "a Tempest hub"
-            tip = st.problem or f"Listening for {wanted} on UDP port {st.port}"
+            tip = st.problem or (f"Listening for {wanted} on UDP port {st.port}" if local else
+                                 f"Connecting to Tempest's servers for station {st.station_id}")
         self.conn_label.setText(text[0] if self._narrow else text)      # just the dot; see the tooltip
         self.conn_label.setStyleSheet(f"color: {color};")
         self.conn_label.setToolTip(tip)
@@ -296,7 +316,7 @@ class MainWindow(QMainWindow):
     def refresh(self) -> None:
         """Show the latest readings, greyed when the station isn't being heard. Today's rain
         and peak gust are kept from the last run, so they show before the first report."""
-        u, live, o, w = self.settings.units, self.station.is_connected, self.obs, self.wind
+        u, live, o, w = self.settings.units, self.source.is_connected, self.obs, self.wind
 
         def color(c, value):
             return c if live and value is not None else OFFLINE
@@ -411,19 +431,23 @@ class MainWindow(QMainWindow):
     def open_setup(self) -> None:
         dlg = SetupDialog(self.settings, self, self.station.heard)
         if dlg.exec():
-            self.apply_setup(dlg.result_settings())
+            token = dlg.token_changed()
+            dlg.apply_token()
+            self.apply_setup(dlg.result_settings(), reconnect=token and dlg.source.currentData() == "online")
             try:
                 dlg.apply_autostart()
             except OSError as e:
                 QMessageBox.warning(self, APP_NAME, f"Start at login couldn't be changed:\n{e}")
 
-    def apply_setup(self, new: Settings) -> None:
+    def apply_setup(self, new: Settings, reconnect: bool = False) -> None:
+        """``reconnect``: start again even if no setting of the connection changed (a new token)."""
         old, self.settings = self.settings, new
         # the dialog worked on a copy: rain that fell while it was open is in the old one
         new.today_json = self.today.to_json()
         self.set_theme(new.theme)
         self._save_settings()
-        if (new.port, new.station) != (old.port, old.station):
+        if reconnect or (new.source, new.port, new.station, new.station_id) != \
+                (old.source, old.port, old.station, old.station_id):
             self.start()
         else:
             self.refresh()
@@ -457,13 +481,15 @@ class MainWindow(QMainWindow):
 
     def about(self) -> None:
         show_about(self, APP_NAME, __version__,
-                   "Shows the weather from a Tempest station, heard directly from its hub.",
+                   "Shows the weather from a Tempest station, heard directly from its hub "
+                   "or from Tempest's servers.",
                    __author__, __url__)
 
     def closeEvent(self, e) -> None:
         self._closed = True
         self._midnight.stop()
         self.station.stop()
+        self.online.stop()
         self.tray.icon.hide()
         if self.in_tray:
             self.in_tray = False

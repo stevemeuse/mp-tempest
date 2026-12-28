@@ -12,8 +12,10 @@ from .settings_base import SettingsBase
 class Settings(SettingsBase):
     APP = "mp-tempest"
 
-    port: int = DEFAULT_TEMPEST_PORT     # UDP port to listen on
-    station: str = ""                    # serial number (ST-...) to show; "" = the first one heard
+    source: str = "local"                # "local" (the hub's broadcasts) | "online" (Tempest's servers)
+    port: int = DEFAULT_TEMPEST_PORT     # local: UDP port to listen on
+    station: str = ""                    # local: serial number (ST-...) to show; "" = the first one heard
+    station_id: str = ""                 # online: the station's number on tempestwx.com (token: keyring)
     units: str = "us"                    # "us" (°F, mph, in) | "metric" (°C, km/h, mm)
     elevation: float = 0.0               # the station's, in metres, for sea-level pressure; 0 = unadjusted
     layout: str = "full"                 # window layout: "full" | "compact"
