@@ -27,6 +27,8 @@
           <li>Listens to the station's hub directly on the local network: no account, no internet connection.</li>
           <li>Rain and peak gust since midnight are kept when the program restarts.</li>
           <li>US or metric units (Main &gt; Setup), and a smaller Compact layout (View &gt; Compact).</li>
+          <li>Main &gt; Minimize to tray (Ctrl+M) leaves just the temperature in the system tray; Setup can start it that way.</li>
+          <li>Main &gt; Setup &gt; Start at login starts it with your desktop.</li>
         </ul>
       </description>
     </release>

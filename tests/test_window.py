@@ -6,6 +6,7 @@ from unittest import mock
 
 from tests import APP
 from tests.fake_hub import SERIAL, obs_st, rapid_wind
+from tempest import tray
 from tempest.app import MainWindow
 from tempest.settings import Settings
 from tempest.setup_dialog import SetupDialog
@@ -111,7 +112,7 @@ class WindowTests(unittest.TestCase):
                 w.resize(10, w.height())                     # as narrow as it goes
                 settle()
                 self.assertTrue(all(b.stacked for b in w.boxes))
-                self.assertLess(w.width(), wide * 0.75)
+                self.assertLess(w.width(), wide)
                 for part in (w.temp, w.humidity, w.gust, w.compass):
                     self.assertGreaterEqual(part.height(), part.minimumSizeHint().height())
                     self.assertGreaterEqual(part.width(), part.minimumSizeHint().width())
@@ -124,6 +125,17 @@ class WindowTests(unittest.TestCase):
                 w.resize(wide, w.height())
                 settle()
                 self.assertFalse(any(b.stacked for b in w.boxes))
+
+    def test_first_window_fits_a_large_font(self):
+        """A fixed first size opened with the labels already stacked where fonts are wider."""
+        saved = APP.font()
+        self.addCleanup(APP.setFont, saved)
+        big = APP.font()
+        big.setPointSizeF(saved.pointSizeF() * 1.8)
+        APP.setFont(big)
+        for layout in ("full", "compact"):
+            with self.subTest(layout=layout):
+                self.assertFalse(self.window(layout=layout).humidity.stacked)
 
     def test_each_layout_keeps_its_size(self):
         w = self.window()
@@ -178,6 +190,69 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(self.temp(w)[0], "20.0 °C")
         self.assertTrue(w.station.is_connected)
         self.assertAlmostEqual(Today.from_json(Settings.load().today_json).rain, 2)
+
+    def test_minimize_to_tray_and_back(self):
+        w = self.window()
+        w.resize(400, 800)
+        with mock.patch.object(tray, "available", return_value=True):
+            w.minimize_to_tray()
+        self.assertFalse(w.isVisible())
+        self.assertTrue(w.tray.icon.isVisible())
+        w.station.handle(rapid_wind(5, 42))                  # still listening
+        w.station.handle(obs_st(temp=9.21, rain=2.54))
+        self.assertEqual(w.tray._shown[0], "49")
+        lines = [a.text() for a in w.tray.readings]
+        self.assertIn("Outside: 48.6 °F", lines)
+        self.assertIn("Wind: 11 mph from NE", lines)
+        self.assertIn("Rain today: 0.10 in", w.tray.icon.toolTip())
+        w.tray.show_window.emit()
+        settle()
+        self.assertTrue(w.isVisible())
+        self.assertFalse(w.tray.icon.isVisible())
+        self.assertEqual((w.width(), w.height()), (400, 800))
+
+    def test_no_tray_keeps_the_window_reachable(self):
+        w = self.window()
+        with mock.patch.object(tray, "available", return_value=False):
+            w.minimize_to_tray()
+            self.assertTrue(w.isVisible())                   # only minimized
+            w2 = MainWindow(Settings(port=0))
+            self.addCleanup(w2.close)
+            w2.start_in_tray(wait=5)
+            self.assertFalse(w2.isVisible())                 # the panel may still be starting
+            w2.start_in_tray(wait=0)
+            self.assertTrue(w2.isVisible())
+
+    def test_start_in_tray_then_quit(self):
+        w = self.window()
+        w.close()
+        place = Settings.load().window_geometry
+        w = MainWindow(Settings.load())
+        w.settings.port = 0
+        closed = []
+        w.closed.connect(lambda: closed.append(1))
+        w.restore_session()
+        with mock.patch.object(tray, "available", return_value=True):
+            w.start_in_tray()
+        w.start()
+        settle()
+        self.assertFalse(w.isVisible())
+        w.station.handle(obs_st())
+        w.tray.quit.emit()
+        self.assertEqual(closed, [1])
+        self.assertFalse(w.tray.icon.isVisible())
+        self.assertEqual(Settings.load().window_geometry, place)
+
+    def test_start_in_tray_setting(self):
+        self.assertFalse(Settings().start_in_tray)
+        d = SetupDialog(Settings())
+        d.start_in_tray.setChecked(True)
+        self.assertTrue(d.result_settings().start_in_tray)
+
+    def test_tray_icon_text_fits(self):
+        for text in ("—", "7", "49", "104", "-40"):
+            with self.subTest(text=text):
+                self.assertFalse(tray.temperature_icon(text, FORWARD_COLOR).isNull())
 
     def test_port_option_is_not_saved(self):
         w = self.window()

@@ -21,6 +21,8 @@ and release. This file only adds what is specific to this repo.
 - `units.py`: metric values to text (no Qt); everything is stored in metric
 - `widgets.py`: `CompassRose`, `ElidedLabel`, `TemperatureHud`, `StackingBox` (label above the
   value when `MainWindow._fit_width` finds the window too narrow)
+- `tray.py`: the tray icon shown while the window is hidden; painted, so it needs no SVG plugin
+- `autostart.py`: Start at login; the file in `~/.config/autostart` is the state, there is no setting
 - `app.py`, `setup_dialog.py`, `settings.py`: the GUI
 
 ## Specific to this app
@@ -30,6 +32,8 @@ and release. This file only adds what is specific to this repo.
   edit them here. Change mp-common, then `make sync-common`.
 - Named "MP Tempest" (`mp-tempest`, package `tempest`), like MP Chat an exception to the
   two-noun rule.
+- `main()` turns off quit-on-last-window-closed (a dialog closed while in the tray would end the
+  app); the main window's `closed` signal ends it instead.
 - It only listens, so there is `--port` but no `--host`.
 - Rain: UDP has no daily total. `Today` adds up `obs_st` field 12, once per report time, and
   is saved whenever it changes, not only on closing.

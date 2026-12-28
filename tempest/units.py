@@ -16,6 +16,13 @@ def temperature(c: float | None, units: str) -> str:
     return f"{round(v, 1) + 0.0:.1f} {unit}"            # + 0.0: never "-0.0"
 
 
+def degrees(c: float | None, units: str) -> str:
+    """The temperature as a bare whole number, for the tray icon."""
+    if c is None:
+        return NONE
+    return str(round(c if units == "metric" else c * 9 / 5 + 32))
+
+
 def humidity(percent: float | None) -> str:
     return NONE if percent is None else f"{percent:.0f} %"
 

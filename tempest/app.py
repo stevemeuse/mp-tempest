@@ -6,11 +6,11 @@ import sys
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QByteArray, QSize, Qt, QTimer
+from PyQt6.QtCore import QByteArray, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QActionGroup, QIcon, QKeySequence
-from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow, QMenu, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QApplication, QLabel, QMainWindow, QMenu, QMessageBox, QVBoxLayout, QWidget
 
-from . import __author__, __url__, __version__, units
+from . import __author__, __url__, __version__, tray, units
 from .helpmenu import show_about, show_user_guide
 from .settings import Settings
 from .settings_base import with_profile
@@ -29,16 +29,21 @@ ROOT = Path(__file__).resolve().parent.parent
 # Full is everything; Compact has a smaller temperature and compass, and no rain rate or status bar.
 LAYOUTS = (("full", "&Full", "Ctrl+Shift+1"),
            ("compact", "&Compact", "Ctrl+Shift+2"))
+# First-time sizes; wider if the font needs it for labels beside their values
 DEFAULT_SIZES = {"full": QSize(270, 520), "compact": QSize(190, 376)}
 
 CALM_MS = 0.1              # below this (m/s) the station's direction means nothing
 LIVE_WIND_S = 15           # no live wind for this long: use the regular report's average
+
+TRAY_WAIT_S = 20           # at login the panel can start after us: wait this long for its tray
 
 OK_COLOR = GOOD_COLOR.name()
 ERR_COLOR = BAD_COLOR.name()
 
 
 class MainWindow(QMainWindow):
+    closed = pyqtSignal()
+
     def __init__(self, settings: Settings, theme: ThemeManager | None = None):
         super().__init__()
         self.settings = settings
@@ -56,6 +61,11 @@ class MainWindow(QMainWindow):
         self._live_wind_at: float | None = None
         self._layout: str | None = None
         self._narrow = False                   # labels above their values
+        self.tray = tray.Tray(APP_NAME, self)
+        self.tray.show_window.connect(self.show_from_tray)
+        self.tray.quit.connect(self.close)
+        self.in_tray = False
+        self._tray_geometry = ""               # the window's place while it's hidden, base64
         self._build_ui()
         self._build_menus()
         self.act_top.setChecked(settings.always_on_top)
@@ -115,6 +125,8 @@ class MainWindow(QMainWindow):
         a.setShortcut(QKeySequence("Ctrl+,"))
         a = m.addAction("Re&connect", self.start)
         a.setShortcut(QKeySequence("Ctrl+Shift+R"))
+        a = m.addAction("&Minimize to tray", self.minimize_to_tray)
+        a.setShortcut(QKeySequence("Ctrl+M"))
         m.addSeparator()
         a = m.addAction("&Quit", self.close)
         a.setShortcut(QKeySequence.StandardKey.Quit)
@@ -157,6 +169,7 @@ class MainWindow(QMainWindow):
             menu.addAction(self.layout_actions[key])
         menu.addSeparator()
         menu.addAction(self.act_top)
+        menu.addAction("Minimize to tray", self.minimize_to_tray)
         menu.addAction("Setup…", self.open_setup)
         menu.exec(self.centralWidget().mapToGlobal(pos))
 
@@ -179,12 +192,15 @@ class MainWindow(QMainWindow):
         # let the layouts settle before sizing the window to them
         QTimer.singleShot(0, lambda: self._size_for_layout(key))
 
+    def _wide_width(self) -> int:
+        """The window width that has room for every label beside its value."""
+        m = self.outer.contentsMargins()
+        return max(b.wide_width() for b in self.boxes if not b.isHidden()) + m.left() + m.right()
+
     def _fit_width(self) -> None:
         """Too narrow for a label beside its value: put the labels above, and use the small
         temperature. All the boxes change together, so they stay alike."""
-        m = self.outer.contentsMargins()
-        room = self.width() - m.left() - m.right()
-        narrow = room < max(b.wide_width() for b in self.boxes if not b.isHidden())
+        narrow = self.width() < self._wide_width()
         for b in self.boxes:
             b.set_stacked(narrow)
         self.temp.set_horizontal(narrow or self._layout != "full", 1.7)
@@ -204,9 +220,12 @@ class MainWindow(QMainWindow):
         if self.isMaximized():
             self.showNormal()
         self.centralWidget().layout().activate()
-        size = Settings.qsettings().value(f"size/{key}", DEFAULT_SIZES[key])
+        size = Settings.qsettings().value(f"size/{key}")
         if not isinstance(size, QSize):
-            size = DEFAULT_SIZES[key]
+            size = DEFAULT_SIZES[key].expandedTo(QSize(self._wide_width(), 0))
+        # the width first: it decides whether the labels stack, and so the least height
+        self.resize(max(size.width(), self.minimumSizeHint().width()), self.height())
+        self.centralWidget().layout().activate()
         self.resize(size.expandedTo(self.minimumSizeHint()))
 
     def _remember_size(self, key: str) -> None:
@@ -245,6 +264,7 @@ class MainWindow(QMainWindow):
         self.conn_label.setToolTip(tip)
         self.st_msg.setText(message)
         self.temp.set_status(GOOD_COLOR if st.is_connected else BAD_COLOR, tip)
+        self.tray.name = with_profile(APP_NAME)
         self.setWindowTitle(with_profile(f"{APP_NAME} — {st.serial}" if st.serial else APP_NAME))
 
     def _on_wind(self, w: Wind) -> None:
@@ -290,12 +310,61 @@ class MainWindow(QMainWindow):
         self.speed.set(units.speed(speed, u), color(REFLECTED_COLOR, speed))
         self.compass.set(w.direction if w else None, calm=speed is not None and speed < CALM_MS,
                          dim=not live)
+        wind = self.speed.value
+        if speed is not None and self.compass.text()[0] != units.NONE:
+            wind = "calm" if self.compass.calm else f"{wind} from {self.compass.text()[0]}"
+        lines = [f"Outside: {units.temperature(temp, u)}", f"Humidity: {self.humidity.value}",
+                 f"Rain today: {self.rain.value}", f"Wind: {wind}", f"Peak gust: {self.gust.value}"]
+        if not live:
+            lines.append("Not connected")
+        self.tray.set(units.degrees(temp, u), color(FORWARD_COLOR, temp), lines)
+
+    # ---- the tray -------------------------------------------------------------
+    def minimize_to_tray(self) -> None:
+        """Hide the window and leave the tray icon, which brings it back."""
+        if not tray.available():
+            self.st_msg.setText("This desktop has no system tray")
+            self.showMinimized()
+            return
+        self._tray_geometry = self._geometry_text()
+        self._remember_size(self._layout)
+        self.in_tray = True
+        self.tray.icon.show()
+        self.hide()
+
+    def show_from_tray(self) -> None:
+        self.in_tray = False
+        if self._tray_geometry:                # some window managers forget it
+            self.restoreGeometry(QByteArray.fromBase64(self._tray_geometry.encode("ascii")))
+        self.showNormal() if self.isMinimized() else self.show()
+        self.raise_()
+        self.activateWindow()
+        self.tray.icon.hide()
+
+    def start_in_tray(self, wait: float = TRAY_WAIT_S) -> None:
+        """Start as the icon alone. With no tray after ``wait`` seconds, show the window:
+        otherwise there would be no way to reach the program."""
+        self.in_tray = True
+        self._tray_geometry = self.settings.window_geometry
+        if tray.available():
+            self.tray.icon.show()
+        elif wait <= 0:
+            self.show_from_tray()
+        else:
+            QTimer.singleShot(1000, lambda: self.in_tray and self.start_in_tray(wait - 1))
+
+    def _geometry_text(self) -> str:
+        return bytes(self.saveGeometry().toBase64()).decode("ascii")
 
     # ---- actions --------------------------------------------------------------
     def open_setup(self) -> None:
         dlg = SetupDialog(self.settings, self, self.station.heard)
         if dlg.exec():
             self.apply_setup(dlg.result_settings())
+            try:
+                dlg.apply_autostart()
+            except OSError as e:
+                QMessageBox.warning(self, APP_NAME, f"Start at login couldn't be changed:\n{e}")
 
     def apply_setup(self, new: Settings) -> None:
         old, self.settings = self.settings, new
@@ -343,11 +412,17 @@ class MainWindow(QMainWindow):
     def closeEvent(self, e) -> None:
         self._midnight.stop()
         self.station.stop()
-        self._remember_size(self._layout)
-        self.settings.window_geometry = bytes(self.saveGeometry().toBase64()).decode("ascii")
+        self.tray.icon.hide()
+        if self.in_tray:
+            self.in_tray = False
+            self.settings.window_geometry = self._tray_geometry
+        else:
+            self._remember_size(self._layout)
+            self.settings.window_geometry = self._geometry_text()
         self.settings.today_json = self.today.to_json()
         self._save_settings()
         super().closeEvent(e)
+        self.closed.emit()
 
 
 def set_identity(app: QApplication) -> None:
@@ -378,7 +453,13 @@ def main(port: int | None = None) -> int:
     w.restore_session()
     if settings.always_on_top:
         w.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
-    w.show()
+    # Closing Setup or the user guide while the window is in the tray mustn't end the program
+    app.setQuitOnLastWindowClosed(False)
+    w.closed.connect(app.exit)
+    if settings.start_in_tray:
+        w.start_in_tray()
+    else:
+        w.show()
     w.start()
     w.updates.start()
     return app.exec()

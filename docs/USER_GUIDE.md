@@ -49,6 +49,7 @@ daily figures can therefore be higher.
 
 - **Setup…** (Ctrl+,): see below.
 - **Reconnect** (Ctrl+Shift+R): start listening again.
+- **Minimize to tray** (Ctrl+M): see [The tray icon](#the-tray-icon).
 - **Quit** (Ctrl+Q).
 
 ### View
@@ -62,6 +63,20 @@ daily figures can therefore be higher.
 Each layout remembers its own size. Make the window narrow and the labels move above their
 values, so it can be narrower still. Right-clicking the window offers the layouts, Always on
 top and Setup.
+
+### The tray icon
+
+**Main ▸ Minimize to tray** hides the window and puts the temperature in the system tray, in the
+desktop's panel. MP Tempest keeps listening, and keeps counting rain and gusts. Click the icon to
+bring the window back, or right-click it for the other readings and Quit. The number is grey
+when the station isn't being heard.
+
+To start that way every time, turn on **Start minimized to the tray** in Setup. With **Start at
+login** as well, the temperature is in the panel whenever you log in. Closing the window
+still quits.
+
+GNOME has no tray unless you add an extension such as *AppIndicator Support*. Without a tray, the
+window is minimized as usual instead.
 
 ### Help
 
@@ -77,6 +92,9 @@ top and Setup.
 - **UDP port**: 50222, where every hub sends. There's normally no reason to change it.
 - **Units**: US (°F, mph, inches) or Metric (°C, km/h, mm).
 - **Theme**: the same as View ▸ Theme.
+- **Start at login**: start with your desktop. This is the same switch as the *MP Tempest* entry in
+  the desktop's Startup Applications. (Linux only.)
+- **Start minimized to the tray**: start as the tray icon, without the window.
 - **Check GitHub for a newer version once a day**.
 
 ## Two stations at once
