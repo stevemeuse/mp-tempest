@@ -82,6 +82,26 @@ every menu. Keys:
 Command line: `--port P` listens on another UDP port for this run only; `--profile NAME` runs a
 second copy with its own settings (another station).
 
+### The tray
+
+While MP Tempest runs, the temperature is in the system tray, greyed when the station isn't being
+heard. Click it to hide the window, and again to bring it back; right-click it for the other
+readings and Quit.
+
+- The window's **minimize button** hides it to the tray, off the screen and the taskbar. Turn off
+  *Minimize button hides to the tray* in Setup to have the button minimize to the taskbar as usual;
+  **Main ▸ Minimize to tray** (Ctrl+M) always uses the tray. On Wayland the button may always
+  minimize to the taskbar.
+- On X11, switching workspace or Show Desktop doesn't count as minimizing, so the window stays on
+  the taskbar then.
+- Hidden, it keeps listening, and keeps counting today's rain and peak gust.
+- **Closing the window quits.** It doesn't go to the tray.
+- *Start minimized to the tray* (Setup) starts with just the icon; with *Start at login*, the
+  temperature is in the panel whenever you log in.
+- GNOME has no tray without an extension such as *AppIndicator Support*. With no tray the
+  minimize button minimizes as usual, and a start in the tray shows the window after 20 seconds,
+  so the program can always be reached.
+
 ## The Tempest protocol
 
 A Tempest hub broadcasts JSON to UDP port 50222 on the local network
