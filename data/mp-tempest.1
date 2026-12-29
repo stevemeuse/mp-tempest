@@ -1,4 +1,4 @@
-.TH MP-TEMPEST 1 "December 2026" "mp-tempest 0.0.2" "User Commands"
+.TH MP-TEMPEST 1 "December 2026" "mp-tempest 0.0.3" "User Commands"
 .SH NAME
 mp-tempest \- desktop display for a Tempest weather station
 .SH SYNOPSIS
@@ -12,7 +12,8 @@ mp-tempest \- desktop display for a Tempest weather station
 shows the outside temperature, humidity, rain, wind speed, peak gust and wind direction
 from a Tempest weather station in a narrow, upright window. It listens for the packets the
 station's hub broadcasts on the local network, so it needs no account and no internet
-connection.
+connection. It can instead get the owner's station from Tempest's servers, with a personal
+access token, chosen under Main \(-> Setup \(-> Source.
 .PP
 Today's rain and peak gust are counted from local midnight by the program itself, and
 leave out any time it wasn't running.
@@ -47,6 +48,9 @@ The same for profile \fINAME\fR (\fB\-\-profile\fR).
 .TP
 .I ~/.config/autostart/mp-tempest.desktop
 Present when Start at login is on in Setup.
+.PP
+The access token for Tempest's servers is kept in the system keyring, as
+.IR mp-tempest/tempestwx .
 .SH SEE ALSO
 https://github.com/stevemeuse/mp-tempest
 .SH AUTHOR

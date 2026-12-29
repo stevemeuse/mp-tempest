@@ -1,3 +1,16 @@
+mp-tempest (0.0.3) unstable; urgency=medium
+
+  * Online reports (Setup > Source > Online): your station from Tempest's
+    servers, wherever you are, as often as from the hub. Needs a personal
+    access token from tempestwx.com (Settings > Data Authorizations), kept
+    in the system keyring
+  * Online needs python3-pyqt6.qtwebsockets on Debian, Ubuntu and Raspberry
+    Pi OS (recommended by the package); listening on the local network works
+    without it
+  * Setup no longer cuts off the end of its notes
+
+ -- Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com>  Tue, 29 Dec 2026 09:30:51 -0500
+
 mp-tempest (0.0.2) unstable; urgency=medium
 
   * The tray icon now stays in the tray the whole time MP Tempest runs, not

@@ -15,8 +15,11 @@ and release. This file only adds what is specific to this repo.
 
 ## Layout
 
-- `station.py`: `parse_packet` (pure; trusts nothing in a packet) and `Station` (QUdpSocket,
-  picks a station, notices silence, retries the port)
+- `station.py`: `parse_packet` / `parse_message` (pure; trust nothing in a packet), `Source`
+  (picks a station, notices silence; the signals the window uses) and `Station(Source)`
+  (QUdpSocket, retries the port)
+- `online.py`: `OnlineStation(Source)`, the same reports from Tempest's servers: REST
+  `/stations/{id}` for the device, then the WebSocket. Token in the keyring (`credentials.py`)
 - `today.py`: `Today`, rain and peak gust since local midnight (no Qt)
 - `units.py`: metric values to text (no Qt); everything is stored in metric
 - `widgets.py`: `CompassRose`, `ElidedLabel`, `TemperatureHud`, `StackingBox` (label above the
@@ -29,7 +32,7 @@ and release. This file only adds what is specific to this repo.
 
 ## Specific to this app
 
-- `theme.py`, `style.py`, `settings_base.py`, `helpmenu.py`, `updates.py`, `ruff.toml`,
+- `theme.py`, `style.py`, `settings_base.py`, `helpmenu.py`, `updates.py`, `credentials.py`, `ruff.toml`,
   `docs/MP-STYLE.md` and `tests/test_vendored.py` are vendored from `../mp-common`: never
   edit them here. Change mp-common, then `make sync-common`.
 - Named "MP Tempest" (`mp-tempest`, package `tempest`), like MP Chat an exception to the
@@ -37,6 +40,10 @@ and release. This file only adds what is specific to this repo.
 - `main()` turns off quit-on-last-window-closed (a dialog closed while in the tray would end the
   app); the main window's `closed` signal ends it instead.
 - It only listens, so there is `--port` but no `--host`.
+- Source (Setup) is `local` by default or `online`. Online needs a personal access token: the
+  API answers 401 to everything without one, and a token reads only its own account's stations.
+  QtWebSockets is imported lazily: it's a separate Debian package (a Recommends), and local
+  mode must work without it. Its tests skip without it; pip's PyQt6 has it.
 - Rain: UDP has no daily total. `Today` adds up `obs_st` field 12, once per report time, and
   is saved whenever it changes, not only on closing.
 - "Peak gust" is today's highest, at the user's request, and includes `rapid_wind` speeds so

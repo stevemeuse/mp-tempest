@@ -10,3 +10,7 @@ os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(prefix="mp-tempest-test-")
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 APP = QApplication.instance() or QApplication([])
+
+from tempest import credentials  # noqa: E402
+
+credentials.keyring = None       # never the real keyring: tokens are kept in memory only

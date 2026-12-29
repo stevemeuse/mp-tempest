@@ -3,7 +3,8 @@
 A small desktop display for a **Tempest weather station** on Linux: outside temperature,
 humidity, pressure, rain, wind speed, peak gust and a compass rose for the wind direction, in a narrow,
 upright window. It hears the station's hub directly on the local network, so it needs no
-account and no internet connection.
+account and no internet connection. Away from home, it can show your station from Tempest's
+servers instead.
 
 *Part of the MP series: [MP Rotor Control](https://github.com/stevemeuse/mp-rotor-control), [MP Power Meter](https://github.com/stevemeuse/mp-power-meter),
 [MP Rig Display](https://github.com/stevemeuse/mp-rig-display), [MP Chat](https://github.com/stevemeuse/mp-chat). Shared code and style: [mp-common](https://github.com/stevemeuse/mp-common).*
@@ -24,6 +25,8 @@ account and no internet connection.
   just the icon, at login if you like
 - Full and Compact layouts, each remembering its size; Always on top
 - Shares the port, so other Tempest programs on the same computer keep working
+- Or, set in Setup, your station from Tempest's servers, wherever you are: as often as from
+  the hub, with a personal access token kept in the system keyring
 
 ## Install
 
@@ -58,6 +61,7 @@ local network, allow it.
 ### From source
 
     sudo apt install python3-pyqt6      # Fedora: python3-pyqt6
+    # for online reports: python3-pyqt6.qtwebsockets python3-keyring (Fedora: python3-keyring)
     git clone https://github.com/stevemeuse/mp-tempest
     cd mp-tempest && ./mp-tempest
 
@@ -78,6 +82,26 @@ every menu. Keys:
 Command line: `--port P` listens on another UDP port for this run only; `--profile NAME` runs a
 second copy with its own settings (another station).
 
+### The tray
+
+While MP Tempest runs, the temperature is in the system tray, greyed when the station isn't being
+heard. Click it to hide the window, and again to bring it back; right-click it for the other
+readings and Quit.
+
+- The window's **minimize button** hides it to the tray, off the screen and the taskbar. Turn off
+  *Minimize button hides to the tray* in Setup to have the button minimize to the taskbar as usual;
+  **Main ▸ Minimize to tray** (Ctrl+M) always uses the tray. On Wayland the button may always
+  minimize to the taskbar.
+- On X11, switching workspace or Show Desktop doesn't count as minimizing, so the window stays on
+  the taskbar then.
+- Hidden, it keeps listening, and keeps counting today's rain and peak gust.
+- **Closing the window quits.** It doesn't go to the tray.
+- *Start minimized to the tray* (Setup) starts with just the icon; with *Start at login*, the
+  temperature is in the panel whenever you log in.
+- GNOME has no tray without an extension such as *AppIndicator Support*. With no tray the
+  minimize button minimizes as usual, and a start in the tray shows the window after 20 seconds,
+  so the program can always be reached.
+
 ## The Tempest protocol
 
 A Tempest hub broadcasts JSON to UDP port 50222 on the local network
@@ -91,6 +115,21 @@ Tempest app's own figure can be higher.
 
 Only the Tempest itself is supported, not the older Air and Sky sensors.
 
+### Online
+
+With Source set to Online in Setup, the reports come from Tempest's servers instead
+([API](https://weatherflow.github.io/Tempest/api/)). Every request needs a personal access
+token (tempestwx.com ▸ Settings ▸ Data Authorizations ▸ Create Token); without one the servers
+refuse everything, and a token reads only its own account's stations. MP Tempest asks the REST
+API which Tempest the station has (`/stations/{id}`), then listens on the WebSocket
+(`listen_start`, `listen_rapid_start`), which sends the hub's own `rapid_wind` and `obs_st`
+arrays, as often. The token is kept in the system keyring (python3-keyring), or for the session
+only if there is none.
+
+Online needs PyQt6's QtWebSockets, a separate package on Debian, Ubuntu and Raspberry Pi OS
+(`python3-pyqt6.qtwebsockets`); the `.deb` recommends it. Without it, listening on the local
+network still works.
+
 ## Building
 
     make install DESTDIR=/tmp/stage PREFIX=/usr    # the recipe both packages use
@@ -100,6 +139,7 @@ Only the Tempest itself is supported, not the older Air and Sky sensors.
 ## Test
 
     make test                      # offscreen, with packets captured from a real station
+                                   # (the WebSocket tests need python3-pyqt6.qtwebsockets)
     make lint                      # ruff
     make screenshots               # images/
     python3 -m tests.fake_hub      # made-up weather, for trying it without a station

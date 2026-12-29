@@ -1,13 +1,16 @@
-"""Setup dialog: which station to listen for, the units, the theme and update checks."""
+"""Setup dialog: which station to show and where from, the units, the theme and update checks."""
 
 from __future__ import annotations
 
 from dataclasses import replace
 
+from PyQt6.QtCore import QRegularExpression, QTimer
+from PyQt6.QtGui import QRegularExpressionValidator
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox,
-                             QLabel, QSpinBox, QVBoxLayout)
+                             QLabel, QLineEdit, QSpinBox, QVBoxLayout)
 
-from . import autostart
+from . import autostart, online
+from .credentials import keyring_description
 from .settings import Settings
 from .theme import THEMES
 from .units import FOOT, UNITS
@@ -21,6 +24,12 @@ class SetupDialog(QDialog):
         self._s = replace(settings)
 
         conn = QGroupBox("Connect to a Tempest station")
+        self.source = QComboBox()
+        self.source.addItem("This network (the hub)", "local")
+        self.source.addItem("Online (tempestwx.com)", "online")
+        self.source.setCurrentIndex(max(self.source.findData(self._s.source), 0))
+        self.source.setToolTip("This network: straight from the hub, no account or internet needed.\n"
+                               "Online: from Tempest's servers, for your own station anywhere.")
         self.station = QComboBox()
         self.station.addItem("The first one heard", "")
         for serial in sorted({*heard, self._s.station} - {""}):
@@ -30,17 +39,40 @@ class SetupDialog(QDialog):
         self.port.setRange(1, 65535)
         self.port.setValue(self._s.port)
         self.port.setToolTip("Tempest hubs always send to 50222.")
-        form = QFormLayout(conn)
-        form.addRow("Station:", self.station)
-        form.addRow("UDP port:", self.port)
-        note = QLabel("The hub must be on the same network as this computer. "
-                      "Every station heard since start-up is in the list.")
-        note.setWordWrap(True)
-        form.addRow(note)
+        self.local_note = QLabel("The hub must be on the same network as this computer. "
+                                 "Every station heard since start-up is in the list.")
+        self.local_note.setWordWrap(True)
+
+        self.station_id = QLineEdit(self._s.station_id)
+        self.station_id.setValidator(QRegularExpressionValidator(QRegularExpression(r"\d{0,12}")))
+        self.station_id.setPlaceholderText("e.g. 12345")
+        self.station_id.setToolTip("The number at the end of the station's address on tempestwx.com.")
+        self._token = online.get_token()
+        self.token = QLineEdit(self._token)
+        self.token.setEchoMode(QLineEdit.EchoMode.Password)
+        self.token.setPlaceholderText("Personal access token")
+        self.token.setToolTip("Make one at tempestwx.com: Settings > Data Authorizations > Create Token.")
+        note = ("A token reads only your own stations. Make one at tempestwx.com: Settings > "
+                "Data Authorizations > Create Token. " + keyring_description())
+        if not online.websockets_available():
+            note += " Online also needs python3-pyqt6.qtwebsockets, which isn't installed."
+        self.online_note = QLabel(note)
+        self.online_note.setWordWrap(True)
+
         self.elevation = QSpinBox()
         self.elevation.setToolTip("Adjusts the pressure to sea level, as weather reports give it.\n"
                                   "At 0 it's the pressure at the station itself.")
-        form.insertRow(2, "Station elevation:", self.elevation)
+        self.conn_form = form = QFormLayout(conn)
+        form.addRow("Source:", self.source)
+        form.addRow("Station:", self.station)
+        form.addRow("UDP port:", self.port)
+        form.addRow("Station ID:", self.station_id)
+        form.addRow("Token:", self.token)
+        form.addRow("Station elevation:", self.elevation)
+        form.addRow(self.local_note)
+        form.addRow(self.online_note)
+        self._show_source()
+        self.source.currentIndexChanged.connect(self._show_source)
 
         startup = QGroupBox("Tray and start-up")
         self.start_at_login = QCheckBox("Start at login")
@@ -86,6 +118,25 @@ class SetupDialog(QDialog):
         lay.addWidget(startup)
         lay.addWidget(buttons)
 
+    def _show_source(self) -> None:
+        """Only the rows for the chosen source."""
+        local = self.source.currentData() == "local"
+        for w in (self.station, self.port, self.local_note):
+            self.conn_form.setRowVisible(w, local)
+        for w in (self.station_id, self.token, self.online_note):
+            self.conn_form.setRowVisible(w, not local)
+        QTimer.singleShot(0, self._fit_height)
+
+    def _fit_height(self) -> None:
+        """Tall enough for the wrapped notes: the dialog's size hint leaves their extra lines out."""
+        if self.isVisible():
+            self.resize(self.width(), max(self.minimumSizeHint().height(),
+                                          self.layout().totalHeightForWidth(self.width())))
+
+    def showEvent(self, e) -> None:
+        super().showEvent(e)
+        self._fit_height()
+
     def _show_elevation(self) -> None:
         """The elevation in the units chosen in the dialog: feet or metres."""
         self._foot = self.units.currentData() != "metric"
@@ -110,10 +161,20 @@ class SetupDialog(QDialog):
         if autostart.supported() and self.start_at_login.isChecked() != autostart.enabled():
             autostart.set_enabled(self.start_at_login.isChecked())
 
+    def token_changed(self) -> bool:
+        return self.token.text().strip() != self._token
+
+    def apply_token(self) -> None:
+        """Not a setting: the token goes in the system keyring (or is kept for this run)."""
+        if self.token_changed():
+            online.set_token(self.token.text().strip())
+
     def result_settings(self) -> Settings:
         s = self._s
         self._keep_elevation()
+        s.source = self.source.currentData()
         s.station = self.station.currentData()
+        s.station_id = self.station_id.text().strip()
         s.port = self.port.value()
         s.units = self.units.currentData()
         s.theme = self.theme.currentData()
