@@ -1,5 +1,5 @@
 Name:           mp-tempest
-Version:        0.0.2
+Version:        0.0.3
 Release:        1%{?dist}
 Summary:        Desktop display for a Tempest weather station
 License:        GPL-3.0-or-later
@@ -48,6 +48,11 @@ make install DESTDIR=%{buildroot} PREFIX=%{_prefix} PYTHON=%{__python3}
 %{_mandir}/man1/%{name}.1*
 
 %changelog
+* Tue Dec 29 2026 Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com> - 0.0.3-1
+- Online reports (Setup > Source > Online): your station from Tempest's servers, wherever you are, as often as from the hub. Needs a personal access token from tempestwx.com (Settings > Data Authorizations), kept in the system keyring
+- Online needs python3-pyqt6.qtwebsockets on Debian, Ubuntu and Raspberry Pi OS (recommended by the package); listening on the local network works without it
+- Setup no longer cuts off the end of its notes
+
 * Mon Dec 28 2026 Steve Meuse (N1JFU) <stevemeuse@users.noreply.github.com> - 0.0.2-1
 - The tray icon now stays in the tray the whole time MP Tempest runs, not only while the window is hidden.
 - Click the tray icon to hide the window, and again to bring it back. Its right-click menu has Hide window / Show window too.

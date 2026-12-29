@@ -20,6 +20,15 @@
   <launchable type="desktop-id">mp-tempest.desktop</launchable>
   <categories><category>Utility</category><category>HamRadio</category></categories>
   <releases>
+    <release version="0.0.3" date="2026-12-29">
+      <description>
+        <ul>
+          <li>Online reports (Setup &gt; Source &gt; Online): your station from Tempest's servers, wherever you are, as often as from the hub. Needs a personal access token from tempestwx.com (Settings &gt; Data Authorizations), kept in the system keyring</li>
+          <li>Online needs python3-pyqt6.qtwebsockets on Debian, Ubuntu and Raspberry Pi OS (recommended by the package); listening on the local network works without it</li>
+          <li>Setup no longer cuts off the end of its notes</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.0.2" date="2026-12-28">
       <description>
         <ul>
